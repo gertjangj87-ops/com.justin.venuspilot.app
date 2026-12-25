@@ -638,6 +638,69 @@
       ]
     }
   ],
+  "widgets": {
+    "schedule": {
+      "name": {
+        "en": "VenusPilot Schedule",
+        "nl": "VenusPilot Schema"
+      },
+      "height": 360,
+      "settings": [
+        {
+          "id": "hours",
+          "type": "dropdown",
+          "title": {
+            "en": "Chart horizon",
+            "nl": "Grafiekhorizon"
+          },
+          "value": "24",
+          "values": [
+            {
+              "id": "12",
+              "title": {
+                "en": "12 hours",
+                "nl": "12 uur"
+              }
+            },
+            {
+              "id": "24",
+              "title": {
+                "en": "24 hours",
+                "nl": "24 uur"
+              }
+            },
+            {
+              "id": "36",
+              "title": {
+                "en": "36 hours",
+                "nl": "36 uur"
+              }
+            }
+          ]
+        },
+        {
+          "id": "show_controls",
+          "type": "checkbox",
+          "title": {
+            "en": "Show quick mode controls",
+            "nl": "Toon snelle modusknoppen"
+          },
+          "value": true
+        }
+      ],
+      "api": {
+        "getOverview": {
+          "method": "GET",
+          "path": "/overview"
+        },
+        "setOverride": {
+          "method": "POST",
+          "path": "/override"
+        }
+      },
+      "id": "schedule"
+    }
+  },
   "capabilities": {
     "venuspilot_alarm_detail": {
       "type": "string",

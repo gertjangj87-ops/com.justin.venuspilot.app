@@ -3,6 +3,9 @@
 const Homey = require('homey');
 const {
   DEFAULT_TIMEOUT_MS,
+  extractActiveScheduleSlot,
+  extractAlarmDetail,
+  extractAlarmState,
   getLive,
   getSchedule,
   getStatus,
@@ -16,7 +19,8 @@ const {
 } = require('../../lib/venuspilot-api');
 
 const MAX_CONSECUTIVE_FAILURES = 3;
-const SLOW_POLL_INTERVAL_MS = 60 * 1000;
+const STATUS_POLL_INTERVAL_MS = 60 * 1000;
+const SCHEDULE_POLL_INTERVAL_MS = 5 * 60 * 1000;
 
 const REQUIRED_CAPABILITIES = [
   'measure_battery',
@@ -51,9 +55,13 @@ class BatteryDevice extends Homey.Device {
     this._pendingPoll = false;
     this._pendingFullPoll = false;
     this._consecutiveFailures = 0;
-    this._lastSlowPollAt = 0;
+    this._lastStatusPollAt = 0;
+    this._lastSchedulePollAt = 0;
     this._liveEndpointAvailable = true;
     this._scheduleEndpointAvailable = true;
+    this._latestLive = null;
+    this._latestStatus = null;
+    this._latestSchedule = null;
 
     await this._ensureCapabilities();
 
@@ -124,7 +132,9 @@ class BatteryDevice extends Homey.Device {
     }
 
     this._isPolling = true;
-    const shouldRunFull = forceFull || (Date.now() - this._lastSlowPollAt >= SLOW_POLL_INTERVAL_MS);
+    const now = Date.now();
+    const shouldPollStatus = forceFull || (now - this._lastStatusPollAt >= STATUS_POLL_INTERVAL_MS);
+    const shouldPollSchedule = forceFull || (now - this._lastSchedulePollAt >= SCHEDULE_POLL_INTERVAL_MS);
 
     try {
       const settings = this.getSettings();
@@ -133,34 +143,38 @@ class BatteryDevice extends Homey.Device {
       const previousAlarm = this._lastKnownAlarm;
       let combinedUpdates = {};
 
-      if (this._liveEndpointAvailable && !shouldRunFull) {
+      if (this._liveEndpointAvailable) {
         try {
           const live = await getLive(settings.url, DEFAULT_TIMEOUT_MS);
-          combinedUpdates = mapTelemetryToCapabilities(live, options);
+          this._latestLive = live;
+          Object.assign(combinedUpdates, mapTelemetryToCapabilities(live, options));
         } catch (err) {
           if (err?.statusCode === 404) {
             this._liveEndpointAvailable = false;
-            const status = await getStatus(settings.url, DEFAULT_TIMEOUT_MS);
-            combinedUpdates = mapStatusToCapabilities(status, options);
-          } else {
+          } else if (!shouldPollStatus) {
             throw err;
           }
         }
-      } else {
-        const status = await getStatus(settings.url, DEFAULT_TIMEOUT_MS);
-        combinedUpdates = mapStatusToCapabilities(status, options);
-        this._lastSlowPollAt = Date.now();
+      }
 
-        if (this._scheduleEndpointAvailable) {
-          try {
-            const schedule = await getSchedule(settings.url, DEFAULT_TIMEOUT_MS);
-            Object.assign(combinedUpdates, mapScheduleToCapabilities(schedule));
-          } catch (err) {
-            if (err?.statusCode === 404) {
-              this._scheduleEndpointAvailable = false;
-            } else {
-              this.error('Schedule poll failed:', err.message);
-            }
+      if (shouldPollStatus || !this._liveEndpointAvailable) {
+        const status = await getStatus(settings.url, DEFAULT_TIMEOUT_MS);
+        this._latestStatus = status;
+        this._lastStatusPollAt = Date.now();
+        Object.assign(combinedUpdates, mapStatusToCapabilities(status, options));
+      }
+
+      if (shouldPollSchedule && this._scheduleEndpointAvailable) {
+        try {
+          const schedule = await getSchedule(settings.url, DEFAULT_TIMEOUT_MS);
+          this._latestSchedule = schedule;
+          this._lastSchedulePollAt = Date.now();
+          Object.assign(combinedUpdates, mapScheduleToCapabilities(schedule));
+        } catch (err) {
+          if (err?.statusCode === 404) {
+            this._scheduleEndpointAvailable = false;
+          } else {
+            this.error('Schedule poll failed:', err.message);
           }
         }
       }
@@ -212,6 +226,69 @@ class BatteryDevice extends Homey.Device {
         this.poll({ forceFull: nextForceFull }).catch((err) => this.error('Queued poll failed:', err.message));
       }
     }
+  }
+
+  async getDashboardSnapshot({ maxHours = 24 } = {}) {
+    if (!this._latestStatus && !this._latestLive) {
+      await this.poll({ forceFull: true });
+    }
+
+    const live = this._latestLive || {};
+    const status = this._latestStatus || {};
+    const schedule = this._latestSchedule || {};
+    const activeSlot = extractActiveScheduleSlot(schedule);
+    const allSlots = Array.isArray(schedule.slots) ? schedule.slots : [];
+
+    const nowMs = Date.now();
+    const clampedHours = Math.min(36, Math.max(6, Number(maxHours) || 24));
+    const maxSlots = clampedHours * 4;
+    const futureOrCurrent = allSlots.filter((slot) => {
+      const endMs = Date.parse(slot?.end_utc);
+      return !Number.isFinite(endMs) || endMs > nowMs;
+    });
+    const visibleSlots = (futureOrCurrent.length > 0 ? futureOrCurrent : allSlots)
+      .slice(0, maxSlots)
+      .map((slot) => ({
+        start_utc: slot.start_utc,
+        end_utc: slot.end_utc,
+        mode: slot.mode,
+        expected_soc_pct: slot.expected_soc_pct,
+        target_soc_pct: slot.target_soc_pct,
+        price_buy_eur: slot.price_buy_eur,
+        price_sell_eur: slot.price_sell_eur,
+        reason: slot.reason,
+      }));
+
+    const sourceForAlarms = live.alarms ? live : status;
+    const p1 = live.p1 || status.p1 || null;
+
+    return {
+      deviceName: this.getName(),
+      available: this.getAvailable(),
+      timestamp_utc: live.timestamp_utc || new Date().toISOString(),
+      timezone: live.timezone || status.timezone || schedule.timezone || 'Europe/Amsterdam',
+      dry_run: Boolean(live.dry_run ?? status.dry_run ?? this.getCapabilityValue('venuspilot_dry_run')),
+      active_mode: this.getCapabilityValue('venuspilot_mode') || live.active_mode || status.active_mode || 'HOLD',
+      override_active: Boolean(this.getCapabilityValue('venuspilot_override_active')),
+      override_mode: this.getCapabilityValue('venuspilot_override_mode') || 'AUTO',
+      override_until_utc: live.override?.until_utc || status.override?.until_utc || null,
+      ev_charging: Boolean(this.getCapabilityValue('venuspilot_ev_charging')),
+      alarm_active: extractAlarmState(sourceForAlarms),
+      alarm_detail: extractAlarmDetail(sourceForAlarms),
+      soc_pct: this.getCapabilityValue('measure_battery'),
+      battery_power_w: this.getCapabilityValue('measure_power'),
+      p1_power_w: typeof p1?.power_w === 'number' ? p1.power_w : null,
+      pv_power_w: typeof live.latest_pv_w === 'number' ? live.latest_pv_w : null,
+      home_net_load_w: typeof live.home_net_load_w === 'number' ? live.home_net_load_w : null,
+      savings_today_eur: this.getCapabilityValue('venuspilot_savings_today'),
+      price_buy_eur: activeSlot?.price_buy_eur ?? this.getCapabilityValue('venuspilot_price_buy'),
+      price_sell_eur: activeSlot?.price_sell_eur ?? this.getCapabilityValue('venuspilot_price_sell'),
+      reason: activeSlot?.reason || this.getCapabilityValue('venuspilot_reason') || '',
+      tomorrow_available: Boolean(this.getCapabilityValue('venuspilot_tomorrow_prices')),
+      measured_rte_pct: this.getCapabilityValue('venuspilot_measured_rte'),
+      days_since_balance: this.getCapabilityValue('venuspilot_days_since_balance'),
+      slots: visibleSlots,
+    };
   }
 
   async notifyEvCharging(charging, powerW) {
