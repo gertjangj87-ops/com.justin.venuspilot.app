@@ -1,16 +1,19 @@
 {
   "pair": {
     "title": "VenusPilot koppelen",
+    "repair_title": "VenusPilot-verbinding herstellen",
     "subtitle": "Vul het lokale HTTP-adres van je VenusPilot-instantie in.",
     "name_label": "Apparaatnaam",
     "url_label": "VenusPilot URL",
     "api_key_label": "API-key / WEBHOOK_SECRET (optioneel)",
-    "poll_interval_label": "Poll-interval (seconden)",
+    "poll_interval_label": "Live poll-interval (seconden)",
     "invert_power_label": "Vermogen omkeren",
     "invert_power_hint": "Alleen aanvinken als laden in Homey Energy als negatief vermogen wordt getoond.",
     "submit": "Testen & batterij toevoegen",
+    "repair_submit": "Testen & instellingen opslaan",
     "testing": "Verbinding met VenusPilot testen...",
     "success": "Verbonden! Apparaat wordt toegevoegd...",
+    "repair_success": "Verbinding gecontroleerd! Instellingen opgeslagen.",
     "error_prefix": "Verbinding mislukt: "
   }
 }

@@ -11,8 +11,14 @@ const {
   computePower,
   deriveChargingState,
   extractAlarmState,
+  extractAlarmDetail,
+  mapTelemetryToCapabilities,
   mapStatusToCapabilities,
+  mapScheduleToCapabilities,
+  getLive,
   getStatus,
+  getSchedule,
+  verifyApiKey,
   postEvStatus,
   postOverride,
   postPvPower,
@@ -46,12 +52,24 @@ test('deriveChargingState applies 25 W deadband and null safety', () => {
   assert.equal(deriveChargingState(null), 'idle');
 });
 
-test('extractAlarmState checks alarms.any_active and circuit_breaker_open flags', () => {
+test('extractAlarmState and extractAlarmDetail report structured flags', () => {
   assert.equal(extractAlarmState({}), false);
-  assert.equal(extractAlarmState({ alarms: { any_active: true } }), true);
-  assert.equal(extractAlarmState({ circuit_breaker_open: true }), true);
-  assert.equal(extractAlarmState({ battery: { circuit_breaker_open: true } }), true);
-  assert.equal(extractAlarmState({ alarms: { any_active: false }, circuit_breaker_open: false, battery: { circuit_breaker_open: false } }), false);
+  assert.equal(extractAlarmDetail({}), 'None');
+
+  const multi = {
+    alarms: {
+      any_active: true,
+      battery_unreachable: true,
+      meter_stale: true,
+      epex_fallback: false,
+    },
+    circuit_breaker_open: true,
+  };
+  assert.equal(extractAlarmState(multi), true);
+  assert.equal(
+    extractAlarmDetail(multi),
+    'Battery unreachable, Smart meter stale, Circuit breaker open',
+  );
 });
 
 test('mapStatusToCapabilities is null-safe when physical battery is not yet connected', () => {
@@ -60,6 +78,7 @@ test('mapStatusToCapabilities is null-safe when physical battery is not yet conn
     active_mode: 'HOLD',
     ev_charging: false,
     override_active: false,
+    override: null,
     circuit_breaker_open: false,
     battery: {
       soc_pct: null,
@@ -70,6 +89,7 @@ test('mapStatusToCapabilities is null-safe when physical battery is not yet conn
       circuit_breaker_open: false,
     },
     savings_today_eur: 0.0,
+    tomorrow_prices_available: false,
   };
 
   const mapped = mapStatusToCapabilities(preHardwarePayload);
@@ -80,16 +100,26 @@ test('mapStatusToCapabilities is null-safe when physical battery is not yet conn
   assert.equal('meter_power.discharged' in mapped, false);
   assert.equal(mapped.battery_charging_state, 'idle');
   assert.equal(mapped.venuspilot_mode, 'HOLD');
+  assert.equal(mapped.venuspilot_override_mode, 'AUTO');
+  assert.equal(mapped.venuspilot_override_active, false);
+  assert.equal(mapped.venuspilot_ev_charging, false);
   assert.equal(mapped.venuspilot_savings_today, 0);
+  assert.equal(mapped.venuspilot_tomorrow_prices, false);
   assert.equal(mapped.venuspilot_dry_run, true);
   assert.equal(mapped.alarm_generic, false);
+  assert.equal(mapped.venuspilot_alarm_detail, 'None');
 });
 
-test('mapStatusToCapabilities maps full payload and supports invertPower', () => {
+test('mapStatusToCapabilities and mapTelemetryToCapabilities map insights and invertPower', () => {
   const payload = {
     dry_run: false,
     active_mode: 'CHARGE',
-    alarms: { any_active: true },
+    ev_charging: false,
+    override_active: true,
+    override: { mode: 'CHARGE', until_utc: '2026-12-25T16:00:00Z' },
+    days_since_balance: 5.4,
+    tomorrow_prices_available: true,
+    alarms: { any_active: true, epex_fallback: true },
     battery: {
       soc_pct: 64.5,
       ac_power_w: 1500,
@@ -97,6 +127,9 @@ test('mapStatusToCapabilities maps full payload and supports invertPower', () =>
       total_charge_kwh: 123.45,
       total_discharge_kwh: 98.76,
       circuit_breaker_open: false,
+    },
+    calibration: {
+      measured_rte_pct: 81.2,
     },
     savings_today_eur: 2.34,
   };
@@ -109,16 +142,54 @@ test('mapStatusToCapabilities maps full payload and supports invertPower', () =>
   assert.equal(normal['meter_power.discharged'], 98.76);
   assert.equal(normal.measure_voltage, 52.4);
   assert.equal(normal.venuspilot_mode, 'CHARGE');
+  assert.equal(normal.venuspilot_override_mode, 'CHARGE');
+  assert.equal(normal.venuspilot_override_active, true);
+  assert.equal(normal.venuspilot_measured_rte, 81.2);
+  assert.equal(normal.venuspilot_days_since_balance, 5.4);
+  assert.equal(normal.venuspilot_tomorrow_prices, true);
   assert.equal(normal.venuspilot_savings_today, 2.34);
   assert.equal(normal.venuspilot_dry_run, false);
   assert.equal(normal.alarm_generic, true);
+  assert.equal(normal.venuspilot_alarm_detail, 'EPEX price fallback');
 
-  const inverted = mapStatusToCapabilities(payload, { invertPower: true });
+  const inverted = mapTelemetryToCapabilities(payload, { invertPower: true });
   assert.equal(inverted.measure_power, -1500);
   assert.equal(inverted.battery_charging_state, 'discharging');
 });
 
-test('HTTP client calls /api/status, /api/ev, /api/override, and /api/pv with X-API-Key', async (t) => {
+test('mapScheduleToCapabilities extracts active slot reason, prices, and target SoC', () => {
+  const now = Date.now();
+  const schedule = {
+    slots: [
+      {
+        start_utc: new Date(now - 10 * 60 * 1000).toISOString(),
+        end_utc: new Date(now + 5 * 60 * 1000).toISOString(),
+        reason: 'Charging in cheap valley',
+        price_buy_eur: 0.182,
+        price_sell_eur: 0.095,
+        target_soc_pct: 90,
+      },
+      {
+        start_utc: new Date(now + 5 * 60 * 1000).toISOString(),
+        end_utc: new Date(now + 20 * 60 * 1000).toISOString(),
+        reason: 'Later slot',
+        price_buy_eur: 0.4,
+        price_sell_eur: 0.25,
+        target_soc_pct: 40,
+      },
+    ],
+  };
+
+  const mapped = mapScheduleToCapabilities(schedule);
+  assert.deepEqual(mapped, {
+    venuspilot_reason: 'Charging in cheap valley',
+    venuspilot_price_buy: 0.182,
+    venuspilot_price_sell: 0.095,
+    venuspilot_target_soc: 90,
+  });
+});
+
+test('HTTP client supports /api/live, /api/status, /api/schedule, /api/logs, /api/ev, /api/override, and /api/pv', async (t) => {
   const received = [];
 
   const server = http.createServer((req, res) => {
@@ -134,9 +205,32 @@ test('HTTP client calls /api/status, /api/ev, /api/override, and /api/pv with X-
         body: body ? JSON.parse(body) : null,
       });
 
+      if (req.url === '/api/logs?limit=1') {
+        if (req.headers['x-api-key'] !== 'secret-123') {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ detail: 'Invalid API key' }));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ source: 'all', count: 0, items: [] }));
+        return;
+      }
+
+      if (req.url === '/api/live') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ active_mode: 'HOLD', dry_run: true }));
+        return;
+      }
+
       if (req.url === '/api/status') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ active_mode: 'HOLD', dry_run: true }));
+        return;
+      }
+
+      if (req.url === '/api/schedule') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ slots: [] }));
         return;
       }
 
@@ -151,53 +245,87 @@ test('HTTP client calls /api/status, /api/ev, /api/override, and /api/pv with X-
   const { port } = server.address();
   const baseUrl = `http://127.0.0.1:${port}/`;
 
-  const status = await getStatus(baseUrl);
-  assert.equal(status.active_mode, 'HOLD');
+  assert.equal((await getLive(baseUrl)).active_mode, 'HOLD');
+  assert.equal((await getStatus(baseUrl)).active_mode, 'HOLD');
+  assert.deepEqual(await getSchedule(baseUrl), { slots: [] });
+
+  assert.equal(await verifyApiKey(baseUrl, 'secret-123'), true);
+  await assert.rejects(() => verifyApiKey(baseUrl, 'wrong'), /401/);
 
   await postEvStatus(baseUrl, 'secret-123', true, 7400);
   await postEvStatus(baseUrl, '', false);
-  await postOverride(baseUrl, 'secret-123', 'CHARGE', 90);
-  await postOverride(baseUrl, 'secret-123', 'AUTO', 90);
+  await postOverride(baseUrl, 'secret-123', 'CHARGE', {
+    durationMinutes: 90,
+    chargePowerW: 800,
+    targetSocPct: 95,
+    force: true,
+  });
+  await postOverride(baseUrl, 'secret-123', 'AUTO', { durationMinutes: 90 });
   await postPvPower(baseUrl, 'secret-123', 3150);
 
-  assert.deepEqual(received[1], {
-    method: 'POST',
-    url: '/api/ev',
-    apiKey: 'secret-123',
-    body: { charging: true, power_w: 7400 },
-  });
-  assert.deepEqual(received[2], {
-    method: 'POST',
-    url: '/api/ev',
-    apiKey: null,
-    body: { charging: false },
-  });
-  assert.deepEqual(received[3], {
-    method: 'POST',
-    url: '/api/override',
-    apiKey: 'secret-123',
-    body: { mode: 'CHARGE', duration_minutes: 90 },
-  });
-  assert.deepEqual(received[4], {
-    method: 'POST',
-    url: '/api/override',
-    apiKey: 'secret-123',
-    body: { mode: 'AUTO' },
-  });
-  assert.deepEqual(received[5], {
-    method: 'POST',
-    url: '/api/pv',
-    apiKey: 'secret-123',
-    body: { power_w: 3150 },
-  });
+  const posts = received.filter((item) => item.method === 'POST');
+  assert.deepEqual(posts, [
+    {
+      method: 'POST',
+      url: '/api/ev',
+      apiKey: 'secret-123',
+      body: { charging: true, power_w: 7400 },
+    },
+    {
+      method: 'POST',
+      url: '/api/ev',
+      apiKey: null,
+      body: { charging: false },
+    },
+    {
+      method: 'POST',
+      url: '/api/override',
+      apiKey: 'secret-123',
+      body: {
+        mode: 'CHARGE',
+        duration_minutes: 90,
+        charge_power_w: 800,
+        target_soc_pct: 95,
+        force: true,
+      },
+    },
+    {
+      method: 'POST',
+      url: '/api/override',
+      apiKey: 'secret-123',
+      body: { mode: 'AUTO' },
+    },
+    {
+      method: 'POST',
+      url: '/api/pv',
+      apiKey: 'secret-123',
+      body: { power_w: 3150 },
+    },
+  ]);
 });
 
-test('pair HTML does not use innerHTML and package.json has zero runtime dependencies', () => {
+test('repo hygiene, pair HTML safety, and Flow trigger non-collision', () => {
   const html = fs.readFileSync(
     path.join(__dirname, '..', 'drivers', 'battery', 'pair', 'configure.html'),
     'utf8',
   );
   assert.equal(html.includes('innerHTML'), false);
+  assert.equal(html.includes('192.168.1.62'), false);
+
+  const settings = fs.readFileSync(
+    path.join(__dirname, '..', 'drivers', 'battery', 'driver.settings.compose.json'),
+    'utf8',
+  );
+  assert.equal(settings.includes('192.168.1.62'), false);
+
+  const flow = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '..', 'drivers', 'battery', 'driver.flow.compose.json'), 'utf8'),
+  );
+  const triggerIds = flow.triggers.map((t) => t.id);
+  assert.equal(triggerIds.includes('venuspilot_mode_changed'), false);
+  assert.equal(triggerIds.includes('operating_mode_changed'), true);
+  assert.equal(triggerIds.includes('venuspilot_alarm_changed'), true);
+  assert.equal(flow.conditions.length, 5);
 
   const pkg = JSON.parse(
     fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'),

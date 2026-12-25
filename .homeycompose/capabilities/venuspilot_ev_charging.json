@@ -1,0 +1,10 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "EV Charging",
+    "nl": "EV aan het laden"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}
