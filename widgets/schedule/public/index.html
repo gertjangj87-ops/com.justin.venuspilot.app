@@ -5,20 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <style>
       :root {
-        --vp-surface: rgba(127, 127, 127, 0.08);
-        --vp-text: var(--homey-text-color, #111827);
-        --vp-muted: var(--homey-text-color-light, #6b7280);
+        --vp-card: rgba(15, 23, 42, 0.045);
+        --vp-card-strong: rgba(15, 23, 42, 0.08);
+        --vp-border: rgba(15, 23, 42, 0.09);
+        --vp-text: var(--homey-text-color, #0f172a);
+        --vp-muted: var(--homey-text-color-light, #64748b);
         --vp-soc-line: var(--homey-text-color, #0f172a);
         --vp-charge: #0ea5e9;
         --vp-discharge: #10b981;
         --vp-export: #f59e0b;
+        --vp-pv: #f59e0b;
         --vp-ev: #8b5cf6;
         --vp-hold: #94a3b8;
       }
 
-      * {
-        box-sizing: border-box;
+      .homey-dark-mode,
+      body.homey-dark-mode {
+        --vp-card: rgba(255, 255, 255, 0.055);
+        --vp-card-strong: rgba(255, 255, 255, 0.11);
+        --vp-border: rgba(255, 255, 255, 0.09);
       }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --vp-card: rgba(255, 255, 255, 0.055);
+          --vp-card-strong: rgba(255, 255, 255, 0.11);
+          --vp-border: rgba(255, 255, 255, 0.09);
+        }
+      }
+
+      * { box-sizing: border-box; }
 
       html, body {
         margin: 0 !important;
@@ -27,33 +43,36 @@
         background: transparent;
         color: var(--vp-text);
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-variant-numeric: tabular-nums;
         overflow: hidden;
+        -webkit-tap-highlight-color: transparent;
       }
 
       .vp-root {
         display: flex;
         flex-direction: column;
-        gap: 8px;
-        padding: 14px 16px;
-        height: 320px;
+        gap: 7px;
+        padding: 13px 15px;
+        height: 360px;
       }
 
       .vp-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
+        gap: 6px;
       }
 
-      .vp-title-group {
+      .vp-header-left {
         display: flex;
         align-items: center;
-        gap: 7px;
+        gap: 6px;
         min-width: 0;
+        flex-wrap: wrap;
       }
 
       .vp-title {
-        font-size: 14px;
+        font-size: 13.5px;
         font-weight: 800;
         white-space: nowrap;
       }
@@ -61,50 +80,117 @@
       .vp-pill {
         display: inline-flex;
         align-items: center;
-        padding: 2px 7px;
+        padding: 2px 6px;
         border-radius: 999px;
-        font-size: 10px;
+        font-size: 9.5px;
         font-weight: 700;
         background: rgba(16, 185, 129, 0.14);
         color: var(--vp-discharge);
       }
 
-      .vp-kpis {
-        display: flex;
-        align-items: baseline;
-        gap: 10px;
-        flex-shrink: 0;
-        font-size: 12px;
+      .vp-pill.is-bal {
+        background: rgba(14, 165, 233, 0.15);
+        color: var(--vp-charge);
       }
 
-      .vp-kpi-savings {
+      .vp-header-right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .vp-zoom {
+        display: inline-flex;
+        padding: 2px;
+        border-radius: 7px;
+        background: var(--vp-card);
+        border: 1px solid var(--vp-border);
+        gap: 2px;
+      }
+
+      .vp-zoom-btn {
+        border: none;
+        background: transparent;
+        color: var(--vp-muted);
+        border-radius: 5px;
+        padding: 2.5px 6px;
+        font-size: 10px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .vp-zoom-btn.is-active {
+        background: var(--vp-charge);
+        color: #ffffff;
+      }
+
+      .vp-price-btn {
+        border: 1px solid var(--vp-border);
+        background: var(--vp-card);
+        color: var(--vp-text);
+        border-radius: 7px;
+        padding: 3.5px 7px;
+        font-size: 10px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      /* Smart headline / interactive scrubber inspector */
+      .vp-headline {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        background: var(--vp-card);
+        border: 1px solid var(--vp-border);
+        border-radius: 9px;
+        padding: 6px 10px;
+        min-height: 30px;
+        font-size: 11px;
+      }
+
+      .vp-headline-main {
+        font-weight: 600;
+        color: var(--vp-text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+
+      .vp-headline-right {
+        flex-shrink: 0;
         font-weight: 700;
         color: var(--vp-discharge);
-      }
-
-      .vp-kpi-soc {
-        font-weight: 800;
-        font-size: 14px;
+        white-space: nowrap;
       }
 
       .vp-legend {
         display: flex;
         align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-        font-size: 10.5px;
+        justify-content: space-between;
+        gap: 6px;
+        font-size: 10px;
         color: var(--vp-muted);
+      }
+
+      .vp-legend-items {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
       }
 
       .vp-legend-item {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
+        gap: 3.5px;
       }
 
       .vp-dot {
-        width: 8px;
-        height: 8px;
+        width: 7px;
+        height: 7px;
         border-radius: 2px;
         display: inline-block;
       }
@@ -115,20 +201,32 @@
       .vp-dot.c-hold { background: var(--vp-hold); }
 
       .vp-line-swatch {
-        width: 12px;
+        width: 11px;
         height: 2.5px;
         border-radius: 2px;
         background: var(--vp-soc-line);
         display: inline-block;
       }
 
+      .vp-pv-swatch {
+        width: 11px;
+        height: 2.5px;
+        border-radius: 2px;
+        background: var(--vp-pv);
+        display: inline-block;
+      }
+
       .vp-chart-wrap {
         flex: 1;
-        min-height: 175px;
-        background: var(--vp-surface);
-        border-radius: 10px;
-        padding: 8px 8px 4px 8px;
+        min-height: 176px;
+        background: var(--vp-card);
+        border: 1px solid var(--vp-border);
+        border-radius: 11px;
+        padding: 6px 6px 2px 6px;
         display: flex;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
       }
 
       .vp-chart-svg {
@@ -140,25 +238,27 @@
       .vp-svg-soc {
         fill: none;
         stroke: var(--vp-soc-line);
-        stroke-width: 2.4;
+        stroke-width: 2.3;
         stroke-linejoin: round;
         stroke-linecap: round;
       }
 
-      .vp-svg-muted {
-        fill: var(--vp-muted);
+      .vp-svg-pv {
+        fill: rgba(245, 158, 11, 0.16);
+        stroke: rgba(245, 158, 11, 0.7);
+        stroke-width: 1.4;
       }
 
-      .vp-svg-soc-label {
-        fill: var(--vp-soc-line);
-      }
+      .vp-svg-muted { fill: var(--vp-muted); }
+      .vp-svg-soc-label { fill: var(--vp-soc-line); }
+      .vp-svg-crosshair { stroke: var(--vp-soc-line); stroke-width: 1.2; stroke-dasharray: 3 3; opacity: 0.7; }
 
       .vp-footer {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        font-size: 11px;
+        font-size: 10.5px;
         color: var(--vp-muted);
       }
 
@@ -171,30 +271,44 @@
 
       .vp-meta {
         flex-shrink: 0;
-        font-weight: 600;
+        font-weight: 700;
         color: var(--vp-text);
+        white-space: nowrap;
       }
     </style>
   </head>
   <body class="homey-widget">
     <div class="vp-root" id="vp-root">
       <div class="vp-header">
-        <div class="vp-title-group">
-          <span class="vp-title" id="vp-title">Forecast (24h)</span>
+        <div class="vp-header-left">
+          <span class="vp-title" id="vp-title">Forecast</span>
           <span class="vp-pill" id="vp-tomorrow" style="display:none;">Tomorrow ✓</span>
+          <span class="vp-pill is-bal" id="vp-bal" style="display:none;">100% Balance</span>
         </div>
-        <div class="vp-kpis">
-          <span class="vp-kpi-savings" id="vp-savings">€0.00</span>
-          <span class="vp-kpi-soc" id="vp-soc">--%</span>
+        <div class="vp-header-right">
+          <div class="vp-zoom" id="vp-zoom">
+            <button class="vp-zoom-btn" type="button" data-hours="12">12u</button>
+            <button class="vp-zoom-btn" type="button" data-hours="24">24u</button>
+            <button class="vp-zoom-btn" type="button" data-hours="36">36u</button>
+          </div>
+          <button class="vp-price-btn" type="button" id="vp-price-toggle">Buy</button>
         </div>
       </div>
 
+      <div class="vp-headline" id="vp-headline">
+        <div class="vp-headline-main" id="vp-headline-main">Loading VenusPilot...</div>
+        <div class="vp-headline-right" id="vp-headline-right">€0.00</div>
+      </div>
+
       <div class="vp-legend">
-        <span class="vp-legend-item"><span class="vp-dot c-charge"></span><span id="leg-charge">Charge</span></span>
-        <span class="vp-legend-item"><span class="vp-dot c-discharge"></span><span id="leg-discharge">Discharge</span></span>
-        <span class="vp-legend-item"><span class="vp-dot c-export"></span><span id="leg-export">Export</span></span>
-        <span class="vp-legend-item"><span class="vp-dot c-hold"></span><span id="leg-hold">Hold</span></span>
-        <span class="vp-legend-item"><span class="vp-line-swatch"></span><span id="leg-soc">SoC %</span></span>
+        <div class="vp-legend-items">
+          <span class="vp-legend-item"><span class="vp-dot c-charge"></span><span id="leg-charge">Charge</span></span>
+          <span class="vp-legend-item"><span class="vp-dot c-discharge"></span><span id="leg-discharge">Discharge</span></span>
+          <span class="vp-legend-item"><span class="vp-dot c-export"></span><span id="leg-export">Export</span></span>
+          <span class="vp-legend-item" id="leg-pv-wrap"><span class="vp-pv-swatch"></span><span id="leg-pv">Solar</span></span>
+          <span class="vp-legend-item"><span class="vp-line-swatch"></span><span id="leg-soc">SoC %</span></span>
+        </div>
+        <span id="vp-soc-now">--%</span>
       </div>
 
       <div class="vp-chart-wrap" id="vp-chart-wrap">
@@ -202,7 +316,7 @@
       </div>
 
       <div class="vp-footer">
-        <div class="vp-reason" id="vp-reason">Loading VenusPilot...</div>
+        <div class="vp-reason" id="vp-reason">Drag chart to inspect</div>
         <div class="vp-meta" id="vp-meta"></div>
       </div>
     </div>
@@ -216,18 +330,27 @@
         HOLD: '#94a3b8',
       };
 
-      var lastRenderedSlots = [];
-      var lastRenderedTimezone = 'Europe/Amsterdam';
-      var i18nNoSlots = 'No forecast slots available yet';
+      var state = {
+        hours: 24,
+        priceKind: 'buy', // 'buy' | 'sell'
+        showPv: true,
+        data: null,
+        selectedIdx: -1,
+        chartGeom: null,
+      };
 
       function tr(Homey, key, fallback) {
         try {
           var val = Homey && typeof Homey.__ === 'function' ? Homey.__(key) : null;
           if (val && val !== key) return val;
-        } catch (e) {
-          // fallback
-        }
+        } catch (e) {}
         return fallback;
+      }
+
+      function haptic(Homey) {
+        try {
+          if (Homey && typeof Homey.hapticFeedback === 'function') Homey.hapticFeedback();
+        } catch (e) {}
       }
 
       function fmtEur(val, digits) {
@@ -235,247 +358,474 @@
         return '€' + val.toFixed(digits);
       }
 
-      function clearNode(node) {
-        while (node.firstChild) {
-          node.removeChild(node.firstChild);
+      function fmtTime(iso, tz) {
+        var ts = Date.parse(iso);
+        if (!isFinite(ts)) return '';
+        try {
+          return new Date(ts).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+            timeZone: tz || 'Europe/Amsterdam',
+          });
+        } catch (e) {
+          return new Date(ts).toISOString().slice(11, 16);
         }
       }
 
-      function svgEl(tag, attrs) {
+      function getLocalDayKey(iso, tz) {
+        var ts = Date.parse(iso);
+        if (!isFinite(ts)) return '';
+        try {
+          return new Intl.DateTimeFormat('en-CA', {
+            timeZone: tz || 'Europe/Amsterdam',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+          }).format(new Date(ts));
+        } catch (e) {
+          return new Date(ts).toISOString().slice(0, 10);
+        }
+      }
+
+      function clearNode(node) {
+        while (node.firstChild) node.removeChild(node.firstChild);
+      }
+
+      function svgEl(tag, attrs, text) {
         var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-        Object.keys(attrs || {}).forEach(function (key) {
-          el.setAttribute(key, String(attrs[key]));
+        Object.keys(attrs || {}).forEach(function (k) {
+          el.setAttribute(k, String(attrs[k]));
         });
+        if (text !== undefined && text !== null) el.textContent = String(text);
         return el;
       }
 
-      function getChartSize() {
-        var wrap = document.getElementById('vp-chart-wrap');
-        var rect = wrap ? wrap.getBoundingClientRect() : null;
-        var w = rect && rect.width > 80 ? Math.round(rect.width - 16) : 380;
-        var h = rect && rect.height > 80 ? Math.round(rect.height - 12) : 175;
-        return { w: w, h: h };
+      function buildSmoothPath(pts) {
+        if (!pts.length) return '';
+        if (pts.length === 1) return 'M ' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+        var d = 'M ' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+        for (var i = 1; i < pts.length; i += 1) {
+          var prev = pts[i - 1];
+          var cur = pts[i];
+          var mx = ((prev[0] + cur[0]) / 2).toFixed(1);
+          var my = ((prev[1] + cur[1]) / 2).toFixed(1);
+          d += ' Q ' + prev[0].toFixed(1) + ' ' + prev[1].toFixed(1) + ' ' + mx + ' ' + my;
+        }
+        var last = pts[pts.length - 1];
+        d += ' L ' + last[0].toFixed(1) + ' ' + last[1].toFixed(1);
+        return d;
       }
 
-      function renderChart(slots, timezone) {
-        lastRenderedSlots = Array.isArray(slots) ? slots : [];
-        lastRenderedTimezone = timezone || 'Europe/Amsterdam';
-
-        var svg = document.getElementById('vp-chart');
-        clearNode(svg);
-
-        var size = getChartSize();
-        var W = size.w;
-        var H = size.h;
-        svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-
-        if (lastRenderedSlots.length === 0) {
-          var emptyText = svgEl('text', {
-            x: Math.round(W / 2),
-            y: Math.round(H / 2) + 4,
-            'text-anchor': 'middle',
-            class: 'vp-svg-muted',
-            'font-size': 12,
-          });
-          emptyText.textContent = i18nNoSlots;
-          svg.appendChild(emptyText);
-          return;
-        }
-
-        var padL = 34;
-        var padR = 32;
-        var padT = 12;
-        var padB = 22;
-        var plotW = Math.max(40, W - padL - padR);
-        var plotH = Math.max(40, H - padT - padB);
-
-        var prices = lastRenderedSlots.map(function (s) {
-          return typeof s.price_buy_eur === 'number' ? s.price_buy_eur : 0;
-        });
-        var minP = Math.min.apply(null, prices.concat([0]));
-        var maxP = Math.max.apply(null, prices.concat([0.05]));
-        var rangeP = Math.max(0.05, maxP - minP);
-
-        function yPrice(p) {
-          return padT + plotH - ((p - minP) / rangeP) * plotH;
-        }
-
-        function ySoc(soc) {
-          var clamped = Math.max(0, Math.min(100, soc));
-          return padT + plotH - (clamped / 100) * plotH;
-        }
-
-        // Grid lines at 0%, 50%, 100% SoC
-        [0, 50, 100].forEach(function (pct) {
-          var y = ySoc(pct);
-          svg.appendChild(svgEl('line', {
-            x1: padL,
-            y1: y,
-            x2: W - padR,
-            y2: y,
-            stroke: 'rgba(127,127,127,0.22)',
-            'stroke-width': 1,
-            'stroke-dasharray': pct === 50 ? '3,3' : '',
-          }));
-        });
-
-        // EPEX price bars colored by planned mode
-        var barW = plotW / lastRenderedSlots.length;
-        var zeroY = yPrice(0);
-        lastRenderedSlots.forEach(function (slot, idx) {
-          var p = typeof slot.price_buy_eur === 'number' ? slot.price_buy_eur : 0;
-          var y = yPrice(p);
-          var barTop = Math.min(y, zeroY);
-          var barH = Math.max(2, Math.abs(zeroY - y));
-          var color = MODE_COLORS[slot.mode] || MODE_COLORS.HOLD;
-          svg.appendChild(svgEl('rect', {
-            x: (padL + idx * barW).toFixed(2),
-            y: barTop.toFixed(2),
-            width: Math.max(1.2, barW - 0.7).toFixed(2),
-            height: barH.toFixed(2),
-            fill: color,
-            opacity: '0.52',
-            rx: 1.5,
-          }));
-        });
-
-        // Expected SoC line
-        var points = [];
-        lastRenderedSlots.forEach(function (slot, idx) {
-          if (typeof slot.expected_soc_pct === 'number' && isFinite(slot.expected_soc_pct)) {
-            var x = padL + (idx + 0.5) * barW;
-            var y = ySoc(slot.expected_soc_pct);
-            points.push(x.toFixed(2) + ',' + y.toFixed(2));
-          }
-        });
-        if (points.length >= 2) {
-          svg.appendChild(svgEl('polyline', {
-            points: points.join(' '),
-            class: 'vp-svg-soc',
-          }));
-        }
-
-        // Left price axis labels (€)
-        var maxLabel = svgEl('text', { x: padL - 4, y: padT + 7, 'text-anchor': 'end', class: 'vp-svg-muted', 'font-size': 9.5 });
-        maxLabel.textContent = '€' + maxP.toFixed(2);
-        svg.appendChild(maxLabel);
-
-        var minLabel = svgEl('text', { x: padL - 4, y: padT + plotH, 'text-anchor': 'end', class: 'vp-svg-muted', 'font-size': 9.5 });
-        minLabel.textContent = '€' + minP.toFixed(2);
-        svg.appendChild(minLabel);
-
-        // Right SoC axis labels (%)
-        var socTop = svgEl('text', { x: W - padR + 4, y: padT + 7, 'text-anchor': 'start', class: 'vp-svg-soc-label', 'font-size': 9.5 });
-        socTop.textContent = '100%';
-        svg.appendChild(socTop);
-
-        var socMid = svgEl('text', { x: W - padR + 4, y: ySoc(50) + 3, 'text-anchor': 'start', class: 'vp-svg-muted', 'font-size': 9 });
-        socMid.textContent = '50%';
-        svg.appendChild(socMid);
-
-        var socBot = svgEl('text', { x: W - padR + 4, y: padT + plotH, 'text-anchor': 'start', class: 'vp-svg-soc-label', 'font-size': 9.5 });
-        socBot.textContent = '0%';
-        svg.appendChild(socBot);
-
-        // Bottom time axis aligned to bar centers
-        var tickCount = 4;
-        for (var i = 0; i <= tickCount; i += 1) {
-          var slotIdx = Math.min(lastRenderedSlots.length - 1, Math.round((i / tickCount) * (lastRenderedSlots.length - 1)));
-          var ts = Date.parse(lastRenderedSlots[slotIdx].start_utc);
-          if (!isFinite(ts)) continue;
-          var labelStr;
-          try {
-            labelStr = new Date(ts).toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-              hour12: false,
-              timeZone: lastRenderedTimezone,
-            });
-          } catch (e) {
-            labelStr = new Date(ts).toISOString().slice(11, 16);
-          }
-          var tx = padL + (slotIdx + 0.5) * barW;
-          var tEl = svgEl('text', {
-            x: tx.toFixed(1),
-            y: H - 5,
-            'text-anchor': i === 0 ? 'start' : (i === tickCount ? 'end' : 'middle'),
-            class: 'vp-svg-muted',
-            'font-size': 10,
-          });
-          tEl.textContent = labelStr;
-          svg.appendChild(tEl);
-        }
+      function getSlotPrice(slot) {
+        var val = state.priceKind === 'sell' ? slot.price_sell_eur : slot.price_buy_eur;
+        return typeof val === 'number' && isFinite(val) ? val : 0;
       }
 
       function onHomeyReady(Homey) {
         var settings = Homey.getSettings() || {};
-        var hours = Number(settings.hours) || 24;
+        state.hours = Number(settings.hours) || 24;
+        state.showPv = settings.show_pv_curve !== false;
 
-        document.getElementById('vp-title').textContent = tr(Homey, 'widget.forecast_title', 'Forecast') + ' (' + hours + 'h)';
-        document.getElementById('vp-tomorrow').textContent = tr(Homey, 'widget.tomorrow_ok', 'Tomorrow ✓');
+        var labels = {
+          forecast: tr(Homey, 'widget.forecast_title', 'Forecast'),
+          tomorrow: tr(Homey, 'widget.tomorrow', 'Tomorrow'),
+          tomorrowOk: tr(Homey, 'widget.tomorrow_ok', 'Tomorrow ✓'),
+          balancing: tr(Homey, 'widget.balancing', '100% Balance'),
+          buy: tr(Homey, 'widget.buy', 'Buy'),
+          sell: tr(Homey, 'widget.sell', 'Export'),
+          nextAction: tr(Homey, 'widget.next_action', 'Next'),
+          cheapest: tr(Homey, 'widget.cheapest', 'Low'),
+          peak: tr(Homey, 'widget.peak', 'Peak'),
+          valueKwh: tr(Homey, 'widget.value_kwh', 'Value'),
+          tapInspect: tr(Homey, 'widget.tap_inspect', 'Drag chart to inspect'),
+          noDevice: tr(Homey, 'widget.no_device', 'Pair a VenusPilot Battery device first.'),
+          noSlots: tr(Homey, 'widget.no_slots', 'No forecast slots available yet'),
+          waiting: tr(Homey, 'widget.waiting', 'Waiting for VenusPilot schedule...'),
+        };
+
+        function modeLabel(mode) {
+          return tr(Homey, 'widget.mode_' + mode, mode || 'HOLD');
+        }
+
+        document.getElementById('vp-title').textContent = labels.forecast;
+        document.getElementById('vp-tomorrow').textContent = labels.tomorrowOk;
+        document.getElementById('vp-bal').textContent = labels.balancing;
         document.getElementById('leg-charge').textContent = tr(Homey, 'widget.legend_charge', 'Charge');
         document.getElementById('leg-discharge').textContent = tr(Homey, 'widget.legend_discharge', 'Discharge');
         document.getElementById('leg-export').textContent = tr(Homey, 'widget.legend_export', 'Export');
-        document.getElementById('leg-hold').textContent = tr(Homey, 'widget.legend_hold', 'Hold');
+        document.getElementById('leg-pv').textContent = tr(Homey, 'widget.legend_pv', 'Solar');
         document.getElementById('leg-soc').textContent = tr(Homey, 'widget.legend_soc', 'SoC %');
-        document.getElementById('vp-reason').textContent = tr(Homey, 'widget.loading', 'Loading VenusPilot...');
-        i18nNoSlots = tr(Homey, 'widget.no_slots', 'No forecast slots available yet');
+        if (!state.showPv) {
+          document.getElementById('leg-pv-wrap').style.display = 'none';
+        }
 
-        if (typeof ResizeObserver === 'function') {
-          var chartWrap = document.getElementById('vp-chart-wrap');
-          var observer = new ResizeObserver(function () {
-            renderChart(lastRenderedSlots, lastRenderedTimezone);
+        var priceToggleBtn = document.getElementById('vp-price-toggle');
+        priceToggleBtn.textContent = labels.buy;
+
+        function updateZoomButtons() {
+          document.querySelectorAll('.vp-zoom-btn').forEach(function (btn) {
+            btn.classList.toggle('is-active', Number(btn.getAttribute('data-hours')) === state.hours);
           });
-          observer.observe(chartWrap);
+        }
+        updateZoomButtons();
+
+        function updateHeadlineAndFooter() {
+          var data = state.data;
+          if (!data || !data.configured) {
+            document.getElementById('vp-headline-main').textContent = labels.noDevice;
+            document.getElementById('vp-headline-right').textContent = '';
+            document.getElementById('vp-reason').textContent = '';
+            return;
+          }
+
+          var slots = Array.isArray(data.slots) ? data.slots : [];
+          var tz = data.timezone || 'Europe/Amsterdam';
+
+          if (state.selectedIdx >= 0 && state.selectedIdx < slots.length) {
+            var s = slots[state.selectedIdx];
+            var timeRange = fmtTime(s.start_utc, tz) + '–' + fmtTime(s.end_utc, tz);
+            var pvTxt = typeof s.pv_pred_w === 'number' && s.pv_pred_w >= 25 ? ' · ☀ ' + Math.round(s.pv_pred_w) + 'W' : '';
+            var socTxt = typeof s.expected_soc_pct === 'number' ? ' · ' + Math.round(s.expected_soc_pct) + '%' : '';
+            document.getElementById('vp-headline-main').textContent = timeRange + ' · ' + modeLabel(s.mode) + socTxt + pvTxt;
+            document.getElementById('vp-headline-right').textContent = fmtEur(getSlotPrice(s), 3) + '/kWh';
+            document.getElementById('vp-reason').textContent = s.reason || labels.waiting;
+            return;
+          }
+
+          // Default smart summary: Next mode change + Low & Peak price
+          var summaryParts = [];
+          if (slots.length > 0) {
+            var curMode = slots[0].mode;
+            var nextChange = null;
+            for (var i = 1; i < slots.length; i += 1) {
+              if (slots[i].mode !== curMode) {
+                nextChange = slots[i];
+                break;
+              }
+            }
+            if (nextChange) {
+              summaryParts.push(labels.nextAction + ': ' + modeLabel(nextChange.mode) + ' ' + fmtTime(nextChange.start_utc, tz));
+            } else {
+              summaryParts.push(modeLabel(curMode));
+            }
+
+            var minSlot = slots[0];
+            var maxSlot = slots[0];
+            slots.forEach(function (sl) {
+              if (getSlotPrice(sl) < getSlotPrice(minSlot)) minSlot = sl;
+              if (getSlotPrice(sl) > getSlotPrice(maxSlot)) maxSlot = sl;
+            });
+            summaryParts.push(labels.cheapest + ' ' + fmtTime(minSlot.start_utc, tz) + ' (' + fmtEur(getSlotPrice(minSlot), 2) + ')');
+            summaryParts.push(labels.peak + ' ' + fmtTime(maxSlot.start_utc, tz) + ' (' + fmtEur(getSlotPrice(maxSlot), 2) + ')');
+          }
+
+          document.getElementById('vp-headline-main').textContent = summaryParts.length > 0 ? summaryParts.join(' · ') : labels.waiting;
+          document.getElementById('vp-headline-right').textContent = fmtEur(data.savings_today_eur, 2);
+          document.getElementById('vp-reason').textContent = data.reason || labels.tapInspect;
+        }
+
+        function renderChart() {
+          var svg = document.getElementById('vp-chart');
+          clearNode(svg);
+
+          var wrap = document.getElementById('vp-chart-wrap');
+          var rect = wrap ? wrap.getBoundingClientRect() : null;
+          var W = rect && rect.width > 80 ? Math.round(rect.width - 12) : 380;
+          var H = rect && rect.height > 80 ? Math.round(rect.height - 8) : 176;
+          svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+
+          var data = state.data;
+          var slots = data && Array.isArray(data.slots) ? data.slots : [];
+          var tz = (data && data.timezone) || 'Europe/Amsterdam';
+
+          if (slots.length === 0) {
+            svg.appendChild(svgEl('text', {
+              x: Math.round(W / 2),
+              y: Math.round(H / 2) + 4,
+              'text-anchor': 'middle',
+              class: 'vp-svg-muted',
+              'font-size': 12,
+            }, labels.noSlots));
+            state.chartGeom = null;
+            return;
+          }
+
+          var padL = 34;
+          var padR = 32;
+          var padT = 14;
+          var padB = 20;
+          var plotW = Math.max(40, W - padL - padR);
+          var plotH = Math.max(40, H - padT - padB);
+          var barW = plotW / slots.length;
+          state.chartGeom = { padL: padL, plotW: plotW, count: slots.length };
+
+          var prices = slots.map(getSlotPrice);
+          var minP = Math.min.apply(null, prices.concat([0]));
+          var maxP = Math.max.apply(null, prices.concat([0.05])) * 1.05;
+          var rangeP = Math.max(0.05, maxP - minP);
+
+          function yPrice(p) { return padT + plotH - ((p - minP) / rangeP) * plotH; }
+          function ySoc(soc) { return padT + plotH - (Math.max(0, Math.min(100, soc)) / 100) * plotH; }
+
+          // Gradient defs for SoC area fill
+          var defs = svgEl('defs');
+          var grad = svgEl('linearGradient', { id: 'vpSocGrad', x1: '0', y1: '0', x2: '0', y2: '1' });
+          grad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#0ea5e9', 'stop-opacity': '0.18' }));
+          grad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#0ea5e9', 'stop-opacity': '0.0' }));
+          defs.appendChild(grad);
+          svg.appendChild(defs);
+
+          // Horizontal grid lines (0%, 50%, 100% SoC)
+          [0, 50, 100].forEach(function (pct) {
+            var y = ySoc(pct);
+            svg.appendChild(svgEl('line', {
+              x1: padL,
+              y1: y,
+              x2: W - padR,
+              y2: y,
+              stroke: 'rgba(127,127,127,0.2)',
+              'stroke-width': 1,
+              'stroke-dasharray': pct === 50 ? '3,3' : '',
+            }));
+          });
+
+          // Midnight ("Tomorrow") divider line
+          var firstDay = getLocalDayKey(slots[0].start_utc, tz);
+          for (var dIdx = 1; dIdx < slots.length; dIdx += 1) {
+            var dayKey = getLocalDayKey(slots[dIdx].start_utc, tz);
+            if (dayKey && firstDay && dayKey !== firstDay) {
+              var mx = padL + dIdx * barW;
+              svg.appendChild(svgEl('line', {
+                x1: mx.toFixed(1),
+                y1: padT,
+                x2: mx.toFixed(1),
+                y2: padT + plotH,
+                stroke: 'rgba(127,127,127,0.45)',
+                'stroke-width': 1,
+                'stroke-dasharray': '3,3',
+              }));
+              svg.appendChild(svgEl('text', {
+                x: (mx + 3).toFixed(1),
+                y: padT + 9,
+                class: 'vp-svg-muted',
+                'font-size': 8.5,
+                'font-weight': 700,
+              }, labels.tomorrow));
+              break;
+            }
+          }
+
+          // Optional golden Solar PV forecast area curve behind bars
+          if (state.showPv) {
+            var maxPv = Math.max.apply(null, [800].concat(slots.map(function (s) { return Number(s.pv_pred_w) || 0; })));
+            var hasPv = slots.some(function (s) { return Number(s.pv_pred_w) > 30; });
+            if (hasPv) {
+              var pvPts = slots.map(function (s, idx) {
+                var wVal = Math.max(0, Number(s.pv_pred_w) || 0);
+                var x = padL + (idx + 0.5) * barW;
+                var y = padT + plotH - (wVal / maxPv) * plotH * 0.82;
+                return [x, y];
+              });
+              var pvLine = buildSmoothPath(pvPts);
+              var pvArea = pvLine
+                + ' L ' + pvPts[pvPts.length - 1][0].toFixed(1) + ' ' + (padT + plotH).toFixed(1)
+                + ' L ' + pvPts[0][0].toFixed(1) + ' ' + (padT + plotH).toFixed(1) + ' Z';
+              svg.appendChild(svgEl('path', { d: pvArea, class: 'vp-svg-pv' }));
+            }
+          }
+
+          // Mode-colored EPEX price bars
+          var zeroY = yPrice(0);
+          slots.forEach(function (slot, idx) {
+            var p = getSlotPrice(slot);
+            var y = yPrice(p);
+            var barTop = Math.min(y, zeroY);
+            var barH = Math.max(2, Math.abs(zeroY - y));
+            var color = MODE_COLORS[slot.mode] || MODE_COLORS.HOLD;
+            var isSel = idx === state.selectedIdx;
+            svg.appendChild(svgEl('rect', {
+              x: (padL + idx * barW).toFixed(2),
+              y: barTop.toFixed(2),
+              width: Math.max(1.2, barW - 0.7).toFixed(2),
+              height: barH.toFixed(2),
+              fill: color,
+              opacity: isSel ? '0.95' : '0.46',
+              rx: 1.5,
+            }));
+          });
+
+          // Smooth Bezier SoC curve + subtle area fill + glowing NOW dot
+          var socPts = [];
+          slots.forEach(function (slot, idx) {
+            if (typeof slot.expected_soc_pct === 'number' && isFinite(slot.expected_soc_pct)) {
+              socPts.push([padL + (idx + 0.5) * barW, ySoc(slot.expected_soc_pct)]);
+            }
+          });
+          if (socPts.length >= 2) {
+            var socPath = buildSmoothPath(socPts);
+            var socArea = socPath
+              + ' L ' + socPts[socPts.length - 1][0].toFixed(1) + ' ' + (padT + plotH).toFixed(1)
+              + ' L ' + socPts[0][0].toFixed(1) + ' ' + (padT + plotH).toFixed(1) + ' Z';
+            svg.appendChild(svgEl('path', { d: socArea, fill: 'url(#vpSocGrad)' }));
+            svg.appendChild(svgEl('path', { d: socPath, class: 'vp-svg-soc' }));
+            svg.appendChild(svgEl('circle', { cx: socPts[0][0].toFixed(1), cy: socPts[0][1].toFixed(1), r: 3.5, fill: '#0ea5e9' }));
+          }
+
+          // Interactive scrubber crosshair
+          if (state.selectedIdx >= 0 && state.selectedIdx < slots.length) {
+            var sx = padL + (state.selectedIdx + 0.5) * barW;
+            svg.appendChild(svgEl('line', {
+              x1: sx.toFixed(1),
+              y1: padT,
+              x2: sx.toFixed(1),
+              y2: padT + plotH,
+              class: 'vp-svg-crosshair',
+            }));
+            var selSoc = slots[state.selectedIdx].expected_soc_pct;
+            if (typeof selSoc === 'number' && isFinite(selSoc)) {
+              svg.appendChild(svgEl('circle', {
+                cx: sx.toFixed(1),
+                cy: ySoc(selSoc).toFixed(1),
+                r: 4.2,
+                fill: '#0ea5e9',
+                stroke: '#ffffff',
+                'stroke-width': 1.5,
+              }));
+            }
+          }
+
+          // Axis labels
+          svg.appendChild(svgEl('text', { x: padL - 4, y: padT + 7, 'text-anchor': 'end', class: 'vp-svg-muted', 'font-size': 9 }, '€' + maxP.toFixed(2)));
+          svg.appendChild(svgEl('text', { x: padL - 4, y: padT + plotH, 'text-anchor': 'end', class: 'vp-svg-muted', 'font-size': 9 }, '€' + minP.toFixed(2)));
+          svg.appendChild(svgEl('text', { x: W - padR + 4, y: padT + 7, 'text-anchor': 'start', class: 'vp-svg-soc-label', 'font-size': 9 }, '100%'));
+          svg.appendChild(svgEl('text', { x: W - padR + 4, y: ySoc(50) + 3, 'text-anchor': 'start', class: 'vp-svg-muted', 'font-size': 8.5 }, '50%'));
+          svg.appendChild(svgEl('text', { x: W - padR + 4, y: padT + plotH, 'text-anchor': 'start', class: 'vp-svg-soc-label', 'font-size': 9 }, '0%'));
+
+          // Bottom time axis aligned to bar centers
+          var tickCount = 4;
+          for (var t = 0; t <= tickCount; t += 1) {
+            var slotIdx = Math.min(slots.length - 1, Math.round((t / tickCount) * (slots.length - 1)));
+            var tx = padL + (slotIdx + 0.5) * barW;
+            svg.appendChild(svgEl('text', {
+              x: tx.toFixed(1),
+              y: H - 5,
+              'text-anchor': t === 0 ? 'start' : (t === tickCount ? 'end' : 'middle'),
+              class: 'vp-svg-muted',
+              'font-size': 9.5,
+            }, fmtTime(slots[slotIdx].start_utc, tz)));
+          }
         }
 
         function applySnapshot(data) {
+          state.data = data;
           if (!data || !data.configured) {
-            document.getElementById('vp-reason').textContent = tr(Homey, 'widget.no_device', 'Pair a VenusPilot Battery device first.');
-            renderChart([], 'Europe/Amsterdam');
+            updateHeadlineAndFooter();
+            renderChart();
             return;
           }
 
           document.getElementById('vp-tomorrow').style.display = data.tomorrow_available ? 'inline-flex' : 'none';
-          document.getElementById('vp-savings').textContent = fmtEur(data.savings_today_eur, 2);
+          document.getElementById('vp-bal').style.display = data.balancing_active ? 'inline-flex' : 'none';
 
-          var socText = typeof data.soc_pct === 'number' && isFinite(data.soc_pct)
-            ? Math.round(data.soc_pct) + '%'
-            : '--%';
+          var socTxt = typeof data.soc_pct === 'number' && isFinite(data.soc_pct) ? Math.round(data.soc_pct) + '%' : '--%';
           if (typeof data.target_soc_pct === 'number' && isFinite(data.target_soc_pct)) {
-            socText += ' → ' + Math.round(data.target_soc_pct) + '%';
+            socTxt += ' → ' + Math.round(data.target_soc_pct) + '%';
           }
-          document.getElementById('vp-soc').textContent = socText;
-
-          document.getElementById('vp-reason').textContent = data.reason || tr(Homey, 'widget.waiting', 'Waiting for VenusPilot schedule...');
+          document.getElementById('vp-soc-now').textContent = socTxt;
 
           var metaParts = [];
-          var slots = Array.isArray(data.slots) ? data.slots : [];
-          var buyPrices = slots
-            .map(function (s) { return s.price_buy_eur; })
-            .filter(function (v) { return typeof v === 'number' && isFinite(v); });
-          if (buyPrices.length > 0) {
-            var lo = Math.min.apply(null, buyPrices);
-            var hi = Math.max.apply(null, buyPrices);
-            metaParts.push('€' + lo.toFixed(2) + '–' + hi.toFixed(2));
+          if (typeof data.terminal_value_eur_kwh === 'number' && isFinite(data.terminal_value_eur_kwh)) {
+            metaParts.push(labels.valueKwh + ' ' + fmtEur(data.terminal_value_eur_kwh, 2));
           }
           if (typeof data.measured_rte_pct === 'number' && isFinite(data.measured_rte_pct)) {
             metaParts.push('RTE ' + Math.round(data.measured_rte_pct) + '%');
           }
           document.getElementById('vp-meta').textContent = metaParts.join(' · ');
 
-          renderChart(slots, data.timezone);
+          if (state.selectedIdx >= (data.slots || []).length) {
+            state.selectedIdx = -1;
+          }
+          updateHeadlineAndFooter();
+          renderChart();
         }
 
         function refresh() {
-          Homey.api('GET', '/forecast?hours=' + encodeURIComponent(hours))
+          Homey.api('GET', '/forecast?hours=' + encodeURIComponent(state.hours))
             .then(applySnapshot)
             .catch(function (err) {
-              document.getElementById('vp-reason').textContent = 'Error: ' + (err && err.message ? err.message : String(err));
+              document.getElementById('vp-headline-main').textContent = 'Error: ' + (err && err.message ? err.message : String(err));
             });
         }
 
-        Homey.ready({ height: 320 });
+        // In-widget horizon switcher
+        document.querySelectorAll('.vp-zoom-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var nextH = Number(btn.getAttribute('data-hours')) || 24;
+            if (nextH === state.hours) return;
+            haptic(Homey);
+            state.hours = nextH;
+            state.selectedIdx = -1;
+            updateZoomButtons();
+            refresh();
+          });
+        });
+
+        // Buy / Sell price toggle
+        priceToggleBtn.addEventListener('click', function () {
+          haptic(Homey);
+          state.priceKind = state.priceKind === 'buy' ? 'sell' : 'buy';
+          priceToggleBtn.textContent = state.priceKind === 'buy' ? labels.buy : labels.sell;
+          updateHeadlineAndFooter();
+          renderChart();
+        });
+
+        // Interactive pointer/touch scrubber
+        var chartWrap = document.getElementById('vp-chart-wrap');
+        var scrubbing = false;
+
+        function scrubAtClientX(clientX) {
+          if (!state.chartGeom || !state.data || !state.data.slots) return;
+          var rect = document.getElementById('vp-chart').getBoundingClientRect();
+          if (!rect.width) return;
+          var relX = clientX - rect.left;
+          var svgX = (relX / rect.width) * (state.chartGeom.padL + state.chartGeom.plotW + 32);
+          var ratio = (svgX - state.chartGeom.padL) / state.chartGeom.plotW;
+          var idx = Math.max(0, Math.min(state.chartGeom.count - 1, Math.floor(ratio * state.chartGeom.count)));
+          if (idx !== state.selectedIdx) {
+            var prevMode = state.selectedIdx >= 0 && state.data.slots[state.selectedIdx] ? state.data.slots[state.selectedIdx].mode : null;
+            var nextMode = state.data.slots[idx] ? state.data.slots[idx].mode : null;
+            state.selectedIdx = idx;
+            if (prevMode && nextMode && prevMode !== nextMode) haptic(Homey);
+            updateHeadlineAndFooter();
+            renderChart();
+          }
+        }
+
+        chartWrap.addEventListener('pointerdown', function (e) {
+          scrubbing = true;
+          scrubAtClientX(e.clientX);
+        });
+        chartWrap.addEventListener('pointermove', function (e) {
+          if (scrubbing) scrubAtClientX(e.clientX);
+        });
+        window.addEventListener('pointerup', function () {
+          scrubbing = false;
+        });
+        chartWrap.addEventListener('dblclick', function () {
+          state.selectedIdx = -1;
+          updateHeadlineAndFooter();
+          renderChart();
+        });
+
+        if (typeof ResizeObserver === 'function') {
+          var observer = new ResizeObserver(function () {
+            renderChart();
+          });
+          observer.observe(chartWrap);
+        }
+
+        Homey.ready({ height: 360 });
         refresh();
         setInterval(refresh, 60000);
       }

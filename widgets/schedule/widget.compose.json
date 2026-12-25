@@ -3,14 +3,14 @@
     "en": "VenusPilot Forecast",
     "nl": "VenusPilot Voorspelling"
   },
-  "height": 320,
+  "height": 360,
   "settings": [
     {
       "id": "hours",
       "type": "dropdown",
       "title": {
-        "en": "Forecast horizon",
-        "nl": "Voorspellingshorizon"
+        "en": "Default forecast horizon",
+        "nl": "Standaard voorspellingshorizon"
       },
       "value": "24",
       "values": [
@@ -36,6 +36,15 @@
           }
         }
       ]
+    },
+    {
+      "id": "show_pv_curve",
+      "type": "checkbox",
+      "title": {
+        "en": "Show solar PV forecast curve",
+        "nl": "Toon zonverwachting-curve"
+      },
+      "value": true
     }
   ],
   "api": {

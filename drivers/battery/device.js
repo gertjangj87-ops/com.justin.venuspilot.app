@@ -338,18 +338,28 @@ class BatteryDevice extends Homey.Device {
         mode: slot.mode,
         expected_soc_pct: slot.expected_soc_pct,
         target_soc_pct: slot.target_soc_pct,
+        target_charge_w: slot.target_charge_w,
+        target_discharge_w: slot.target_discharge_w,
+        price_spot_eur: slot.price_spot_eur,
         price_buy_eur: slot.price_buy_eur,
         price_sell_eur: slot.price_sell_eur,
+        pv_pred_w: slot.pv_pred_w,
+        base_load_w: slot.base_load_w,
         reason: slot.reason,
       }));
 
     const sourceForAlarms = live.alarms ? live : status;
     const p1 = live.p1 || status.p1 || null;
+    const battObj = live.battery || status.battery || {};
+    const settings = this.getSettings() || {};
+    const rawCap = Number(settings.battery_capacity_kwh);
+    const batteryCapacityKwh = Number.isFinite(rawCap) && rawCap >= 1 ? rawCap : 5.12;
     const timezone = live.timezone || status.timezone || schedule.timezone || 'Europe/Amsterdam';
     const activeMode = this.getCapabilityValue('venuspilot_mode') || live.active_mode || status.active_mode || 'HOLD';
     const overrideActive = Boolean(this.getCapabilityValue('venuspilot_override_active'));
     const override = live.override || status.override || null;
     const evCharging = Boolean(this.getCapabilityValue('venuspilot_ev_charging'));
+    const socPct = this.getCapabilityValue('measure_battery');
 
     const reason = resolveEffectiveReason({
       activeMode,
@@ -372,17 +382,30 @@ class BatteryDevice extends Homey.Device {
       override_mode: this.getCapabilityValue('venuspilot_override_mode') || 'AUTO',
       override_until_utc: override?.until_utc || null,
       ev_charging: evCharging,
+      ev_power_w: isFiniteNumber(live.ev_power_w)
+        ? live.ev_power_w
+        : (isFiniteNumber(status.ev_power_w) ? status.ev_power_w : null),
       alarm_active: extractAlarmState(sourceForAlarms),
       alarm_detail: extractAlarmDetail(sourceForAlarms),
-      soc_pct: this.getCapabilityValue('measure_battery'),
+      battery_configured: Boolean(battObj.configured ?? (socPct !== null)),
+      battery_age_s: isFiniteNumber(battObj.age_s) ? battObj.age_s : null,
+      battery_capacity_kwh: batteryCapacityKwh,
+      p1_stale: Boolean(p1?.stale),
+      soc_pct: socPct,
       target_soc_pct: activeSlot?.target_soc_pct ?? this.getCapabilityValue('venuspilot_target_soc'),
       battery_power_w: this.getCapabilityValue('measure_power'),
       p1_power_w: isFiniteNumber(p1?.power_w) ? p1.power_w : null,
       pv_power_w: isFiniteNumber(live.latest_pv_w) ? live.latest_pv_w : null,
+      pv_forecast_now_w: isFiniteNumber(activeSlot?.pv_pred_w) ? activeSlot.pv_pred_w : null,
       home_net_load_w: isFiniteNumber(live.home_net_load_w) ? live.home_net_load_w : null,
       savings_today_eur: this.getCapabilityValue('venuspilot_savings_today'),
+      price_spot_eur: isFiniteNumber(activeSlot?.price_spot_eur) ? activeSlot.price_spot_eur : null,
       price_buy_eur: activeSlot?.price_buy_eur ?? this.getCapabilityValue('venuspilot_price_buy'),
       price_sell_eur: activeSlot?.price_sell_eur ?? this.getCapabilityValue('venuspilot_price_sell'),
+      balancing_active: Boolean(schedule.balancing_active),
+      terminal_value_eur_kwh: isFiniteNumber(schedule.terminal_value_eur_kwh)
+        ? schedule.terminal_value_eur_kwh
+        : null,
       reason,
       tomorrow_available: Boolean(this.getCapabilityValue('venuspilot_tomorrow_prices')),
       measured_rte_pct: this.getCapabilityValue('venuspilot_measured_rte'),
