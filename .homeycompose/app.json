@@ -1,0 +1,35 @@
+{
+  "id": "com.justin.venuspilot.app",
+  "version": "0.1.0",
+  "compatibility": ">=12.4.5",
+  "sdk": 3,
+  "platforms": [
+    "local"
+  ],
+  "name": {
+    "en": "VenusPilot",
+    "nl": "VenusPilot"
+  },
+  "description": {
+    "en": "Integrate your VenusPilot-managed home battery into Homey and Homey Energy via the local HTTP API.",
+    "nl": "Integreer je door VenusPilot aangestuurde thuisbatterij in Homey en Homey Energy via de lokale HTTP API."
+  },
+  "category": [
+    "energy"
+  ],
+  "brandColor": "#0EA5E9",
+  "permissions": [],
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": {
+    "name": "Gert-Jan",
+    "email": "noreply@venuspilot.nl"
+  },
+  "source": "https://github.com/gertjangj87-ops/com.justin.venuspilot.app",
+  "bugs": {
+    "url": "https://github.com/gertjangj87-ops/com.justin.venuspilot.app/issues"
+  }
+}

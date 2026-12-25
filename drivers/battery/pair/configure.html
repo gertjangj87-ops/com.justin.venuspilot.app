@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      .vp-status {
+        margin-top: 12px;
+        padding: 10px 12px;
+        border-radius: 6px;
+        font-size: 14px;
+        display: none;
+      }
+      .vp-status.is-visible {
+        display: block;
+      }
+      .vp-status.is-info {
+        background: rgba(14, 165, 233, 0.12);
+        color: #0369a1;
+      }
+      .vp-status.is-error {
+        background: rgba(239, 68, 68, 0.12);
+        color: #b91c1c;
+      }
+      .vp-status.is-success {
+        background: rgba(34, 197, 94, 0.12);
+        color: #15803d;
+      }
+      .vp-hint {
+        display: block;
+        margin-top: 4px;
+        font-size: 12px;
+        opacity: 0.75;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="homey-header">
+      <h1 class="homey-title" id="pair-title">VenusPilot</h1>
+      <p class="homey-subtitle" id="pair-subtitle"></p>
+    </header>
+
+    <form class="homey-form" id="vp-pair-form">
+      <div class="homey-form-group">
+        <label class="homey-form-label" for="vp-name" id="label-name"></label>
+        <input class="homey-form-input" id="vp-name" type="text" value="Marstek Venus E 3.0" required />
+      </div>
+
+      <div class="homey-form-group">
+        <label class="homey-form-label" for="vp-url" id="label-url"></label>
+        <input class="homey-form-input" id="vp-url" type="url" value="http://192.168.1.62:8080" required />
+      </div>
+
+      <div class="homey-form-group">
+        <label class="homey-form-label" for="vp-api-key" id="label-api-key"></label>
+        <input class="homey-form-input" id="vp-api-key" type="password" autocomplete="off" value="" />
+      </div>
+
+      <div class="homey-form-group">
+        <label class="homey-form-label" for="vp-poll-interval" id="label-poll-interval"></label>
+        <input class="homey-form-input" id="vp-poll-interval" type="number" min="5" max="300" step="1" value="30" required />
+      </div>
+
+      <div class="homey-form-group">
+        <label class="homey-form-checkbox">
+          <input class="homey-form-checkbox-input" id="vp-invert-power" type="checkbox" />
+          <span class="homey-form-checkbox-checkmark"></span>
+          <span class="homey-form-checkbox-text" id="label-invert-power"></span>
+        </label>
+        <span class="vp-hint" id="hint-invert-power"></span>
+      </div>
+
+      <button class="homey-button-primary-full" id="vp-submit" type="submit"></button>
+      <div class="vp-status" id="vp-status" role="status" aria-live="polite"></div>
+    </form>
+
+    <script type="text/javascript">
+      Homey.setTitle(Homey.__('pair.title'));
+
+      document.getElementById('pair-title').textContent = Homey.__('pair.title');
+      document.getElementById('pair-subtitle').textContent = Homey.__('pair.subtitle');
+      document.getElementById('label-name').textContent = Homey.__('pair.name_label');
+      document.getElementById('label-url').textContent = Homey.__('pair.url_label');
+      document.getElementById('label-api-key').textContent = Homey.__('pair.api_key_label');
+      document.getElementById('label-poll-interval').textContent = Homey.__('pair.poll_interval_label');
+      document.getElementById('label-invert-power').textContent = Homey.__('pair.invert_power_label');
+      document.getElementById('hint-invert-power').textContent = Homey.__('pair.invert_power_hint');
+      document.getElementById('vp-submit').textContent = Homey.__('pair.submit');
+
+      var form = document.getElementById('vp-pair-form');
+      var submitBtn = document.getElementById('vp-submit');
+      var statusEl = document.getElementById('vp-status');
+
+      function setStatus(kind, message) {
+        statusEl.className = 'vp-status is-visible is-' + kind;
+        statusEl.textContent = message;
+      }
+
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+
+        var name = document.getElementById('vp-name').value.trim() || 'Marstek Venus E 3.0';
+        var url = document.getElementById('vp-url').value.trim();
+        var apiKey = document.getElementById('vp-api-key').value;
+        var pollInterval = parseInt(document.getElementById('vp-poll-interval').value, 10);
+        var invertPower = document.getElementById('vp-invert-power').checked;
+
+        if (isNaN(pollInterval) || pollInterval < 5) {
+          pollInterval = 5;
+        } else if (pollInterval > 300) {
+          pollInterval = 300;
+        }
+
+        submitBtn.disabled = true;
+        setStatus('info', Homey.__('pair.testing'));
+
+        Homey.emit('test_connection', {
+          name: name,
+          url: url,
+          api_key: apiKey,
+          poll_interval: pollInterval,
+          invert_power: invertPower,
+        })
+          .then(function (deviceConfig) {
+            setStatus('success', Homey.__('pair.success'));
+            return Homey.createDevice(deviceConfig);
+          })
+          .then(function () {
+            Homey.done();
+          })
+          .catch(function (err) {
+            var message = err && err.message ? err.message : String(err);
+            setStatus('error', Homey.__('pair.error_prefix') + message);
+            submitBtn.disabled = false;
+          });
+      });
+    </script>
+  </body>
+</html>
