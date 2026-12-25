@@ -47,8 +47,8 @@
           "nl": "seconden"
         },
         "hint": {
-          "en": "Interval for lightweight /api/live updates. Status & schedule refresh every 60 seconds.",
-          "nl": "Interval voor lichtgewicht /api/live-updates. Status en schema verversen elke 60 seconden."
+          "en": "Interval for lightweight /api/live updates. Status refreshes every 60 seconds and schedule every 5 minutes (or on mode/quarter change).",
+          "nl": "Interval voor lichtgewicht /api/live-updates. Status ververst elke 60 seconden en schema elke 5 minuten (of bij modus-/kwartierwissel)."
         }
       },
       {

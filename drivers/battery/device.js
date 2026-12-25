@@ -9,6 +9,7 @@ const {
   getLive,
   getSchedule,
   getStatus,
+  isFiniteNumber,
   mapScheduleToCapabilities,
   mapStatusToCapabilities,
   mapTelemetryToCapabilities,
@@ -21,6 +22,7 @@ const {
 const MAX_CONSECUTIVE_FAILURES = 3;
 const STATUS_POLL_INTERVAL_MS = 60 * 1000;
 const SCHEDULE_POLL_INTERVAL_MS = 5 * 60 * 1000;
+const QUARTER_HOUR_MS = 15 * 60 * 1000;
 
 const REQUIRED_CAPABILITIES = [
   'measure_battery',
@@ -52,11 +54,14 @@ class BatteryDevice extends Homey.Device {
     this._pollTimer = null;
     this._settingsPollTimer = null;
     this._isPolling = false;
+    this._activePollPromise = null;
     this._pendingPoll = false;
     this._pendingFullPoll = false;
+    this._destroyed = false;
     this._consecutiveFailures = 0;
     this._lastStatusPollAt = 0;
     this._lastSchedulePollAt = 0;
+    this._lastScheduleQuarter = -1;
     this._liveEndpointAvailable = true;
     this._scheduleEndpointAvailable = true;
     this._latestLive = null;
@@ -104,6 +109,7 @@ class BatteryDevice extends Homey.Device {
 
   _startPolling(settings = this.getSettings()) {
     this._stopPolling();
+    if (this._destroyed) return;
     const intervalMs = this._getPollIntervalMs(settings);
     this._pollTimer = this.homey.setInterval(() => {
       this.poll().catch((err) => this.error('Scheduled poll failed:', err.message));
@@ -111,6 +117,7 @@ class BatteryDevice extends Homey.Device {
   }
 
   async _safeSetCapability(capabilityId, value) {
+    if (this._destroyed) return;
     if (!this.hasCapability(capabilityId)) return;
     if (this.getCapabilityValue(capabilityId) === value) return;
     await this.setCapabilityValue(capabilityId, value);
@@ -118,11 +125,32 @@ class BatteryDevice extends Homey.Device {
 
   async _applyUpdates(updates) {
     for (const [capabilityId, value] of Object.entries(updates)) {
+      if (this._destroyed) return;
       await this._safeSetCapability(capabilityId, value);
     }
   }
 
+  async _fetchScheduleInto(settings, combinedUpdates) {
+    if (!this._scheduleEndpointAvailable || this._destroyed) return;
+    try {
+      const schedule = await getSchedule(settings.url, DEFAULT_TIMEOUT_MS);
+      this._latestSchedule = schedule;
+      const now = Date.now();
+      this._lastSchedulePollAt = now;
+      this._lastScheduleQuarter = Math.floor(now / QUARTER_HOUR_MS);
+      Object.assign(combinedUpdates, mapScheduleToCapabilities(schedule));
+    } catch (err) {
+      if (err?.statusCode === 404) {
+        this._scheduleEndpointAvailable = false;
+      } else {
+        this.error('Schedule poll failed:', err.message);
+      }
+    }
+  }
+
   async poll({ forceFull = false } = {}) {
+    if (this._destroyed) return;
+
     if (this._isPolling) {
       this._pendingPoll = true;
       if (forceFull) {
@@ -132,9 +160,20 @@ class BatteryDevice extends Homey.Device {
     }
 
     this._isPolling = true;
+    const pollPromise = this._executePoll({ forceFull });
+    this._activePollPromise = pollPromise;
+    await pollPromise;
+  }
+
+  async _executePoll({ forceFull = false } = {}) {
     const now = Date.now();
+    const currentQuarter = Math.floor(now / QUARTER_HOUR_MS);
+    const quarterChanged = currentQuarter !== this._lastScheduleQuarter;
     const shouldPollStatus = forceFull || (now - this._lastStatusPollAt >= STATUS_POLL_INTERVAL_MS);
-    const shouldPollSchedule = forceFull || (now - this._lastSchedulePollAt >= SCHEDULE_POLL_INTERVAL_MS);
+    let schedulePolled = false;
+    const shouldPollSchedule = forceFull
+      || quarterChanged
+      || (now - this._lastSchedulePollAt >= SCHEDULE_POLL_INTERVAL_MS);
 
     try {
       const settings = this.getSettings();
@@ -164,20 +203,16 @@ class BatteryDevice extends Homey.Device {
         Object.assign(combinedUpdates, mapStatusToCapabilities(status, options));
       }
 
-      if (shouldPollSchedule && this._scheduleEndpointAvailable) {
-        try {
-          const schedule = await getSchedule(settings.url, DEFAULT_TIMEOUT_MS);
-          this._latestSchedule = schedule;
-          this._lastSchedulePollAt = Date.now();
-          Object.assign(combinedUpdates, mapScheduleToCapabilities(schedule));
-        } catch (err) {
-          if (err?.statusCode === 404) {
-            this._scheduleEndpointAvailable = false;
-          } else {
-            this.error('Schedule poll failed:', err.message);
-          }
-        }
+      const modeChanged = typeof combinedUpdates.venuspilot_mode === 'string'
+        && previousMode !== null
+        && previousMode !== combinedUpdates.venuspilot_mode;
+
+      if ((shouldPollSchedule || modeChanged) && !schedulePolled) {
+        schedulePolled = true;
+        await this._fetchScheduleInto(settings, combinedUpdates);
       }
+
+      if (this._destroyed) return;
 
       this._consecutiveFailures = 0;
       if (!this.getAvailable()) {
@@ -185,6 +220,8 @@ class BatteryDevice extends Homey.Device {
       }
 
       await this._applyUpdates(combinedUpdates);
+
+      if (this._destroyed) return;
 
       if (typeof combinedUpdates.venuspilot_mode === 'string') {
         this._lastKnownMode = combinedUpdates.venuspilot_mode;
@@ -212,6 +249,7 @@ class BatteryDevice extends Homey.Device {
         }
       }
     } catch (err) {
+      if (this._destroyed) return;
       this._consecutiveFailures += 1;
       this.error(`Poll error (${this._consecutiveFailures}/${MAX_CONSECUTIVE_FAILURES}):`, err.message);
       if (this._consecutiveFailures >= MAX_CONSECUTIVE_FAILURES && this.getAvailable()) {
@@ -219,18 +257,26 @@ class BatteryDevice extends Homey.Device {
       }
     } finally {
       this._isPolling = false;
-      if (this._pendingPoll) {
+      this._activePollPromise = null;
+      if (this._pendingPoll && !this._destroyed) {
         const nextForceFull = this._pendingFullPoll;
         this._pendingPoll = false;
         this._pendingFullPoll = false;
         this.poll({ forceFull: nextForceFull }).catch((err) => this.error('Queued poll failed:', err.message));
+      } else {
+        this._pendingPoll = false;
+        this._pendingFullPoll = false;
       }
     }
   }
 
   async getDashboardSnapshot({ maxHours = 24 } = {}) {
     if (!this._latestStatus && !this._latestLive) {
-      await this.poll({ forceFull: true });
+      if (this._activePollPromise) {
+        await this._activePollPromise;
+      } else {
+        await this.poll({ forceFull: true });
+      }
     }
 
     const live = this._latestLive || {};
@@ -277,9 +323,9 @@ class BatteryDevice extends Homey.Device {
       alarm_detail: extractAlarmDetail(sourceForAlarms),
       soc_pct: this.getCapabilityValue('measure_battery'),
       battery_power_w: this.getCapabilityValue('measure_power'),
-      p1_power_w: typeof p1?.power_w === 'number' ? p1.power_w : null,
-      pv_power_w: typeof live.latest_pv_w === 'number' ? live.latest_pv_w : null,
-      home_net_load_w: typeof live.home_net_load_w === 'number' ? live.home_net_load_w : null,
+      p1_power_w: isFiniteNumber(p1?.power_w) ? p1.power_w : null,
+      pv_power_w: isFiniteNumber(live.latest_pv_w) ? live.latest_pv_w : null,
+      home_net_load_w: isFiniteNumber(live.home_net_load_w) ? live.home_net_load_w : null,
       savings_today_eur: this.getCapabilityValue('venuspilot_savings_today'),
       price_buy_eur: activeSlot?.price_buy_eur ?? this.getCapabilityValue('venuspilot_price_buy'),
       price_sell_eur: activeSlot?.price_sell_eur ?? this.getCapabilityValue('venuspilot_price_sell'),
@@ -309,6 +355,7 @@ class BatteryDevice extends Homey.Device {
   }
 
   applyUpdatedSettings(newSettings) {
+    if (this._destroyed) return;
     this._liveEndpointAvailable = true;
     this._scheduleEndpointAvailable = true;
     this._startPolling(newSettings);
@@ -329,10 +376,12 @@ class BatteryDevice extends Homey.Device {
   }
 
   async onUninit() {
+    this._destroyed = true;
     this._stopPolling();
   }
 
   async onDeleted() {
+    this._destroyed = true;
     this._stopPolling();
   }
 
