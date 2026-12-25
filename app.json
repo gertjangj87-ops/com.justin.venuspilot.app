@@ -1,0 +1,407 @@
+{
+  "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
+  "id": "com.justin.venuspilot.app",
+  "version": "0.1.0",
+  "compatibility": ">=12.4.5",
+  "sdk": 3,
+  "platforms": [
+    "local"
+  ],
+  "name": {
+    "en": "VenusPilot",
+    "nl": "VenusPilot"
+  },
+  "description": {
+    "en": "Integrate your VenusPilot-managed home battery into Homey and Homey Energy via the local HTTP API.",
+    "nl": "Integreer je door VenusPilot aangestuurde thuisbatterij in Homey en Homey Energy via de lokale HTTP API."
+  },
+  "category": [
+    "energy"
+  ],
+  "brandColor": "#0EA5E9",
+  "permissions": [],
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": {
+    "name": "Gert-Jan",
+    "email": "noreply@venuspilot.nl"
+  },
+  "source": "https://github.com/gertjangj87-ops/com.justin.venuspilot.app",
+  "bugs": {
+    "url": "https://github.com/gertjangj87-ops/com.justin.venuspilot.app/issues"
+  },
+  "flow": {
+    "triggers": [
+      {
+        "id": "venuspilot_mode_changed",
+        "title": {
+          "en": "VenusPilot mode changed",
+          "nl": "VenusPilot-modus is gewijzigd"
+        },
+        "tokens": [
+          {
+            "name": "mode",
+            "type": "string",
+            "title": {
+              "en": "Mode",
+              "nl": "Modus"
+            },
+            "example": {
+              "en": "CHARGE",
+              "nl": "CHARGE"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "id": "notify_ev_charging",
+        "title": {
+          "en": "Report EV charging status",
+          "nl": "Meld EV-laden status"
+        },
+        "titleFormatted": {
+          "en": "Report EV charging status [[charging]] (power [[power_w]] W)",
+          "nl": "Meld EV-laden status [[charging]] (vermogen [[power_w]] W)"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          },
+          {
+            "type": "dropdown",
+            "name": "charging",
+            "title": {
+              "en": "EV charging",
+              "nl": "EV-laden"
+            },
+            "values": [
+              {
+                "id": "true",
+                "label": {
+                  "en": "Started",
+                  "nl": "Gestart"
+                }
+              },
+              {
+                "id": "false",
+                "label": {
+                  "en": "Stopped",
+                  "nl": "Gestopt"
+                }
+              }
+            ]
+          },
+          {
+            "type": "number",
+            "name": "power_w",
+            "required": false,
+            "min": 0,
+            "step": 1,
+            "title": {
+              "en": "Charging power (W, optional)",
+              "nl": "Laadvermogen (W, optioneel)"
+            },
+            "placeholder": {
+              "en": "Optional",
+              "nl": "Optioneel"
+            }
+          }
+        ]
+      },
+      {
+        "id": "set_battery_override",
+        "title": {
+          "en": "Set manual battery mode",
+          "nl": "Zet handmatige batterijmodus"
+        },
+        "titleFormatted": {
+          "en": "Set battery mode to [[mode]] for [[duration_minutes]] minutes",
+          "nl": "Zet batterijmodus op [[mode]] voor [[duration_minutes]] minuten"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          },
+          {
+            "type": "dropdown",
+            "name": "mode",
+            "title": {
+              "en": "Mode",
+              "nl": "Modus"
+            },
+            "values": [
+              {
+                "id": "AUTO",
+                "label": {
+                  "en": "AUTO (resume VenusPilot)",
+                  "nl": "AUTO (hervat VenusPilot)"
+                }
+              },
+              {
+                "id": "HOLD",
+                "label": {
+                  "en": "HOLD",
+                  "nl": "HOLD"
+                }
+              },
+              {
+                "id": "CHARGE",
+                "label": {
+                  "en": "CHARGE",
+                  "nl": "CHARGE"
+                }
+              },
+              {
+                "id": "DISCHARGE",
+                "label": {
+                  "en": "DISCHARGE",
+                  "nl": "DISCHARGE"
+                }
+              },
+              {
+                "id": "EXPORT",
+                "label": {
+                  "en": "EXPORT",
+                  "nl": "EXPORT"
+                }
+              }
+            ]
+          },
+          {
+            "type": "number",
+            "name": "duration_minutes",
+            "required": false,
+            "min": 1,
+            "max": 1440,
+            "step": 1,
+            "title": {
+              "en": "Duration (minutes, default 60, ignored for AUTO)",
+              "nl": "Duur (minuten, standaard 60, genegeerd bij AUTO)"
+            },
+            "placeholder": {
+              "en": "60",
+              "nl": "60"
+            }
+          }
+        ]
+      },
+      {
+        "id": "push_pv_power",
+        "title": {
+          "en": "Send current solar power (W)",
+          "nl": "Stuur actueel zonnepanelen-vermogen (W)"
+        },
+        "titleFormatted": {
+          "en": "Send current solar power [[power_w]] W to VenusPilot",
+          "nl": "Stuur actueel zonnepanelen-vermogen [[power_w]] W naar VenusPilot"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          },
+          {
+            "type": "number",
+            "name": "power_w",
+            "required": true,
+            "min": 0,
+            "step": 1,
+            "title": {
+              "en": "Solar power (W)",
+              "nl": "Zonnepanelen-vermogen (W)"
+            },
+            "placeholder": {
+              "en": "2500",
+              "nl": "2500"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "drivers": [
+    {
+      "name": {
+        "en": "VenusPilot Battery",
+        "nl": "VenusPilot Batterij"
+      },
+      "class": "battery",
+      "energy": {
+        "homeBattery": true,
+        "meterPowerImportedCapability": "meter_power.charged",
+        "meterPowerExportedCapability": "meter_power.discharged"
+      },
+      "capabilities": [
+        "measure_battery",
+        "measure_power",
+        "battery_charging_state",
+        "meter_power.charged",
+        "meter_power.discharged",
+        "measure_voltage",
+        "venuspilot_mode",
+        "venuspilot_savings_today",
+        "venuspilot_dry_run",
+        "alarm_generic"
+      ],
+      "capabilitiesOptions": {
+        "meter_power.charged": {
+          "title": {
+            "en": "Charged energy",
+            "nl": "Geladen energie"
+          }
+        },
+        "meter_power.discharged": {
+          "title": {
+            "en": "Discharged energy",
+            "nl": "Ontladen energie"
+          }
+        },
+        "alarm_generic": {
+          "title": {
+            "en": "System / Circuit Breaker Alarm",
+            "nl": "Systeem- / Circuit Breaker-alarm"
+          }
+        }
+      },
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "lan"
+      ],
+      "images": {
+        "small": "/drivers/battery/assets/images/small.png",
+        "large": "/drivers/battery/assets/images/large.png",
+        "xlarge": "/drivers/battery/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "configure"
+        }
+      ],
+      "id": "battery",
+      "settings": [
+        {
+          "type": "group",
+          "label": {
+            "en": "VenusPilot Connection",
+            "nl": "VenusPilot-verbinding"
+          },
+          "children": [
+            {
+              "id": "url",
+              "type": "text",
+              "label": {
+                "en": "VenusPilot URL",
+                "nl": "VenusPilot URL"
+              },
+              "value": "http://192.168.1.62:8080",
+              "hint": {
+                "en": "Local HTTP address of VenusPilot (e.g. http://192.168.1.62:8080).",
+                "nl": "Lokaal HTTP-adres van VenusPilot (bijv. http://192.168.1.62:8080)."
+              }
+            },
+            {
+              "id": "api_key",
+              "type": "password",
+              "label": {
+                "en": "API Key / WEBHOOK_SECRET",
+                "nl": "API-key / WEBHOOK_SECRET"
+              },
+              "value": "",
+              "hint": {
+                "en": "Optional secret sent as X-API-Key header on POST requests.",
+                "nl": "Optionele sleutel die als X-API-Key header wordt meegestuurd bij POST-calls."
+              }
+            },
+            {
+              "id": "poll_interval",
+              "type": "number",
+              "label": {
+                "en": "Poll interval",
+                "nl": "Poll-interval"
+              },
+              "value": 30,
+              "min": 5,
+              "max": 300,
+              "units": {
+                "en": "seconds",
+                "nl": "seconden"
+              }
+            },
+            {
+              "id": "invert_power",
+              "type": "checkbox",
+              "label": {
+                "en": "Invert power sign",
+                "nl": "Vermogen omkeren"
+              },
+              "value": false,
+              "hint": {
+                "en": "Multiply AC power by -1 if charging shows negative in Homey Energy.",
+                "nl": "Vermenigvuldig AC-vermogen met -1 als laden negatief wordt getoond in Homey Energy."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "capabilities": {
+    "venuspilot_dry_run": {
+      "type": "boolean",
+      "title": {
+        "en": "Shadow Mode (Dry Run)",
+        "nl": "Shadow Mode (Proefmodus)"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/capabilities/venuspilot_dry_run.svg"
+    },
+    "venuspilot_mode": {
+      "type": "string",
+      "title": {
+        "en": "Operating Mode",
+        "nl": "Actieve modus"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/capabilities/venuspilot_mode.svg"
+    },
+    "venuspilot_savings_today": {
+      "type": "number",
+      "title": {
+        "en": "Savings Today",
+        "nl": "Besparing vandaag"
+      },
+      "units": {
+        "en": "€",
+        "nl": "€"
+      },
+      "decimals": 2,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/capabilities/venuspilot_savings_today.svg"
+    }
+  }
+}

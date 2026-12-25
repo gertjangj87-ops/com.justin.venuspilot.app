@@ -1,0 +1,11 @@
+{
+  "type": "string",
+  "title": {
+    "en": "Operating Mode",
+    "nl": "Actieve modus"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/capabilities/venuspilot_mode.svg"
+}

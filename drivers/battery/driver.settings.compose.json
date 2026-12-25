@@ -1,0 +1,65 @@
+[
+  {
+    "type": "group",
+    "label": {
+      "en": "VenusPilot Connection",
+      "nl": "VenusPilot-verbinding"
+    },
+    "children": [
+      {
+        "id": "url",
+        "type": "text",
+        "label": {
+          "en": "VenusPilot URL",
+          "nl": "VenusPilot URL"
+        },
+        "value": "http://192.168.1.62:8080",
+        "hint": {
+          "en": "Local HTTP address of VenusPilot (e.g. http://192.168.1.62:8080).",
+          "nl": "Lokaal HTTP-adres van VenusPilot (bijv. http://192.168.1.62:8080)."
+        }
+      },
+      {
+        "id": "api_key",
+        "type": "password",
+        "label": {
+          "en": "API Key / WEBHOOK_SECRET",
+          "nl": "API-key / WEBHOOK_SECRET"
+        },
+        "value": "",
+        "hint": {
+          "en": "Optional secret sent as X-API-Key header on POST requests.",
+          "nl": "Optionele sleutel die als X-API-Key header wordt meegestuurd bij POST-calls."
+        }
+      },
+      {
+        "id": "poll_interval",
+        "type": "number",
+        "label": {
+          "en": "Poll interval",
+          "nl": "Poll-interval"
+        },
+        "value": 30,
+        "min": 5,
+        "max": 300,
+        "units": {
+          "en": "seconds",
+          "nl": "seconden"
+        }
+      },
+      {
+        "id": "invert_power",
+        "type": "checkbox",
+        "label": {
+          "en": "Invert power sign",
+          "nl": "Vermogen omkeren"
+        },
+        "value": false,
+        "hint": {
+          "en": "Multiply AC power by -1 if charging shows negative in Homey Energy.",
+          "nl": "Vermenigvuldig AC-vermogen met -1 als laden negatief wordt getoond in Homey Energy."
+        }
+      }
+    ]
+  }
+]

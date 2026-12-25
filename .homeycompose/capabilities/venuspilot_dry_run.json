@@ -1,0 +1,11 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Shadow Mode (Dry Run)",
+    "nl": "Shadow Mode (Proefmodus)"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/capabilities/venuspilot_dry_run.svg"
+}

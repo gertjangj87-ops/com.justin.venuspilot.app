@@ -1,0 +1,181 @@
+{
+  "triggers": [
+    {
+      "id": "venuspilot_mode_changed",
+      "title": {
+        "en": "VenusPilot mode changed",
+        "nl": "VenusPilot-modus is gewijzigd"
+      },
+      "tokens": [
+        {
+          "name": "mode",
+          "type": "string",
+          "title": {
+            "en": "Mode",
+            "nl": "Modus"
+          },
+          "example": {
+            "en": "CHARGE",
+            "nl": "CHARGE"
+          }
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "notify_ev_charging",
+      "title": {
+        "en": "Report EV charging status",
+        "nl": "Meld EV-laden status"
+      },
+      "titleFormatted": {
+        "en": "Report EV charging status [[charging]] (power [[power_w]] W)",
+        "nl": "Meld EV-laden status [[charging]] (vermogen [[power_w]] W)"
+      },
+      "args": [
+        {
+          "type": "dropdown",
+          "name": "charging",
+          "title": {
+            "en": "EV charging",
+            "nl": "EV-laden"
+          },
+          "values": [
+            {
+              "id": "true",
+              "label": {
+                "en": "Started",
+                "nl": "Gestart"
+              }
+            },
+            {
+              "id": "false",
+              "label": {
+                "en": "Stopped",
+                "nl": "Gestopt"
+              }
+            }
+          ]
+        },
+        {
+          "type": "number",
+          "name": "power_w",
+          "required": false,
+          "min": 0,
+          "step": 1,
+          "title": {
+            "en": "Charging power (W, optional)",
+            "nl": "Laadvermogen (W, optioneel)"
+          },
+          "placeholder": {
+            "en": "Optional",
+            "nl": "Optioneel"
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_battery_override",
+      "title": {
+        "en": "Set manual battery mode",
+        "nl": "Zet handmatige batterijmodus"
+      },
+      "titleFormatted": {
+        "en": "Set battery mode to [[mode]] for [[duration_minutes]] minutes",
+        "nl": "Zet batterijmodus op [[mode]] voor [[duration_minutes]] minuten"
+      },
+      "args": [
+        {
+          "type": "dropdown",
+          "name": "mode",
+          "title": {
+            "en": "Mode",
+            "nl": "Modus"
+          },
+          "values": [
+            {
+              "id": "AUTO",
+              "label": {
+                "en": "AUTO (resume VenusPilot)",
+                "nl": "AUTO (hervat VenusPilot)"
+              }
+            },
+            {
+              "id": "HOLD",
+              "label": {
+                "en": "HOLD",
+                "nl": "HOLD"
+              }
+            },
+            {
+              "id": "CHARGE",
+              "label": {
+                "en": "CHARGE",
+                "nl": "CHARGE"
+              }
+            },
+            {
+              "id": "DISCHARGE",
+              "label": {
+                "en": "DISCHARGE",
+                "nl": "DISCHARGE"
+              }
+            },
+            {
+              "id": "EXPORT",
+              "label": {
+                "en": "EXPORT",
+                "nl": "EXPORT"
+              }
+            }
+          ]
+        },
+        {
+          "type": "number",
+          "name": "duration_minutes",
+          "required": false,
+          "min": 1,
+          "max": 1440,
+          "step": 1,
+          "title": {
+            "en": "Duration (minutes, default 60, ignored for AUTO)",
+            "nl": "Duur (minuten, standaard 60, genegeerd bij AUTO)"
+          },
+          "placeholder": {
+            "en": "60",
+            "nl": "60"
+          }
+        }
+      ]
+    },
+    {
+      "id": "push_pv_power",
+      "title": {
+        "en": "Send current solar power (W)",
+        "nl": "Stuur actueel zonnepanelen-vermogen (W)"
+      },
+      "titleFormatted": {
+        "en": "Send current solar power [[power_w]] W to VenusPilot",
+        "nl": "Stuur actueel zonnepanelen-vermogen [[power_w]] W naar VenusPilot"
+      },
+      "args": [
+        {
+          "type": "number",
+          "name": "power_w",
+          "required": true,
+          "min": 0,
+          "step": 1,
+          "title": {
+            "en": "Solar power (W)",
+            "nl": "Zonnepanelen-vermogen (W)"
+          },
+          "placeholder": {
+            "en": "2500",
+            "nl": "2500"
+          }
+        }
+      ]
+    }
+  ]
+}
