@@ -5,21 +5,40 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <style>
       :root {
-        --vp-surface: rgba(127, 127, 127, 0.09);
-        --vp-border: var(--homey-line-color, rgba(127, 127, 127, 0.2));
-        --vp-text: var(--homey-text-color, #111827);
-        --vp-muted: var(--homey-text-color-light, #6b7280);
+        --vp-card: rgba(15, 23, 42, 0.045);
+        --vp-card-strong: rgba(15, 23, 42, 0.08);
+        --vp-border: rgba(15, 23, 42, 0.09);
+        --vp-text: var(--homey-text-color, #0f172a);
+        --vp-muted: var(--homey-text-color-light, #64748b);
         --vp-charge: #0ea5e9;
         --vp-discharge: #10b981;
         --vp-export: #f59e0b;
+        --vp-solar: #f59e0b;
+        --vp-grid-imp: #f97316;
         --vp-ev: #8b5cf6;
         --vp-hold: #64748b;
         --vp-danger: #ef4444;
+        --vp-hub-bg: #ffffff;
       }
 
-      * {
-        box-sizing: border-box;
+      .homey-dark-mode,
+      body.homey-dark-mode {
+        --vp-card: rgba(255, 255, 255, 0.055);
+        --vp-card-strong: rgba(255, 255, 255, 0.1);
+        --vp-border: rgba(255, 255, 255, 0.09);
+        --vp-hub-bg: #1e293b;
       }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --vp-card: rgba(255, 255, 255, 0.055);
+          --vp-card-strong: rgba(255, 255, 255, 0.1);
+          --vp-border: rgba(255, 255, 255, 0.09);
+          --vp-hub-bg: #1e293b;
+        }
+      }
+
+      * { box-sizing: border-box; }
 
       html, body {
         margin: 0 !important;
@@ -28,43 +47,48 @@
         background: transparent;
         color: var(--vp-text);
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-variant-numeric: tabular-nums;
         overflow: hidden;
+        -webkit-tap-highlight-color: transparent;
       }
 
       .vp-root {
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        gap: 10px;
-        padding: 14px 16px;
-        height: 290px;
-      }
-
-      .vp-root.no-controls {
-        height: 244px;
+        gap: 9px;
+        padding: 13px 15px;
+        height: 344px;
       }
 
       .vp-top {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         justify-content: space-between;
-        gap: 10px;
+        gap: 8px;
       }
 
       .vp-top-left {
         display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-wrap: wrap;
+        flex-direction: column;
+        gap: 4px;
         min-width: 0;
+      }
+
+      .vp-badges {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
       }
 
       .vp-badge {
         display: inline-flex;
         align-items: center;
-        padding: 4px 10px;
+        gap: 5px;
+        padding: 3px 9px;
         border-radius: 999px;
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 700;
         color: #ffffff;
         background: var(--vp-hold);
@@ -76,36 +100,64 @@
       .vp-badge.mode-EV_PAUSE { background: var(--vp-ev); }
       .vp-badge.mode-HOLD { background: var(--vp-hold); }
 
+      .vp-live-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #22c55e;
+        display: inline-block;
+        animation: vp-pulse 2s ease-in-out infinite;
+      }
+
+      .vp-live-dot.is-stale {
+        background: var(--vp-export);
+        animation: none;
+      }
+
+      @keyframes vp-pulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.45; transform: scale(0.85); }
+      }
+
       .vp-pill {
         display: inline-flex;
         align-items: center;
-        padding: 3px 7px;
+        gap: 4px;
+        padding: 2.5px 7px;
         border-radius: 999px;
         font-size: 10px;
         font-weight: 700;
-        background: var(--vp-surface);
+        background: var(--vp-card);
+        border: 1px solid var(--vp-border);
         color: var(--vp-muted);
       }
 
-      .vp-pill.is-ev {
-        background: rgba(139, 92, 246, 0.16);
-        color: var(--vp-ev);
+      .vp-pill.is-ev { background: rgba(139, 92, 246, 0.16); border-color: rgba(139, 92, 246, 0.3); color: var(--vp-ev); }
+      .vp-pill.is-alarm { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.3); color: var(--vp-danger); }
+
+      .vp-eta {
+        font-size: 11px;
+        color: var(--vp-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
-      .vp-pill.is-alarm {
-        background: rgba(239, 68, 68, 0.16);
-        color: var(--vp-danger);
-      }
-
-      .vp-soc-wrap {
+      .vp-top-right {
         display: flex;
-        align-items: center;
-        gap: 10px;
+        flex-direction: column;
+        align-items: flex-end;
         flex-shrink: 0;
       }
 
+      .vp-soc-row {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+
       .vp-savings {
-        font-size: 13px;
+        font-size: 12.5px;
         font-weight: 700;
         color: var(--vp-discharge);
       }
@@ -114,37 +166,93 @@
         font-size: 24px;
         font-weight: 800;
         line-height: 1;
+        letter-spacing: -0.02em;
       }
 
-      .vp-soc-bar {
+      .vp-price-sub {
+        font-size: 10.5px;
+        color: var(--vp-muted);
+        margin-top: 2px;
+      }
+
+      /* Animated Energy Flow Hub */
+      .vp-flow-wrap {
+        flex: 1;
+        min-height: 158px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .vp-flow-svg {
         width: 100%;
-        height: 7px;
-        border-radius: 999px;
-        background: var(--vp-surface);
-        overflow: hidden;
-      }
-
-      .vp-soc-fill {
         height: 100%;
-        width: 0%;
-        border-radius: 999px;
-        background: var(--vp-charge);
-        transition: width 0.3s ease;
+        display: block;
       }
 
-      .vp-soc-fill.mode-DISCHARGE { background: var(--vp-discharge); }
-      .vp-soc-fill.mode-EXPORT { background: var(--vp-export); }
-      .vp-soc-fill.mode-EV_PAUSE { background: var(--vp-ev); }
-      .vp-soc-fill.mode-HOLD { background: var(--vp-hold); }
+      .vp-node-box {
+        fill: var(--vp-card);
+        stroke: var(--vp-border);
+        stroke-width: 1;
+      }
 
+      .vp-node-label {
+        fill: var(--vp-muted);
+        font-size: 10px;
+        font-weight: 600;
+      }
+
+      .vp-node-val {
+        fill: var(--vp-text);
+        font-size: 14.5px;
+        font-weight: 800;
+      }
+
+      .vp-node-sub {
+        fill: var(--vp-muted);
+        font-size: 9.5px;
+        font-weight: 600;
+      }
+
+      .vp-wire-bg {
+        fill: none;
+        stroke: var(--vp-border);
+        stroke-width: 2.2;
+        stroke-linecap: round;
+      }
+
+      .vp-wire-flow {
+        fill: none;
+        stroke-width: 2.6;
+        stroke-linecap: round;
+        stroke-dasharray: 6 10;
+        animation: vp-flow-fwd 1.2s linear infinite;
+      }
+
+      .vp-wire-flow.is-rev {
+        animation-name: vp-flow-rev;
+      }
+
+      @keyframes vp-flow-fwd {
+        from { stroke-dashoffset: 32; }
+        to { stroke-dashoffset: 0; }
+      }
+
+      @keyframes vp-flow-rev {
+        from { stroke-dashoffset: 0; }
+        to { stroke-dashoffset: 32; }
+      }
+
+      /* Compact KPI Grid (alternative layout) */
       .vp-grid {
         display: grid;
         grid-template-columns: repeat(2, 1fr);
-        gap: 8px;
+        gap: 7px;
       }
 
       .vp-card {
-        background: var(--vp-surface);
+        background: var(--vp-card);
+        border: 1px solid var(--vp-border);
         border-radius: 10px;
         padding: 9px 11px;
         display: flex;
@@ -154,38 +262,20 @@
         min-width: 0;
       }
 
-      .vp-card-left {
-        min-width: 0;
-      }
+      .vp-card-label { font-size: 11px; font-weight: 600; color: var(--vp-muted); }
+      .vp-card-sub { font-size: 10px; color: var(--vp-muted); margin-top: 1px; }
+      .vp-card-val { font-size: 16px; font-weight: 800; white-space: nowrap; }
 
-      .vp-card-label {
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--vp-muted);
-      }
-
-      .vp-card-sub {
-        font-size: 10px;
-        color: var(--vp-muted);
-        margin-top: 1px;
-      }
-
-      .vp-card-val {
-        font-size: 16px;
-        font-weight: 800;
-        white-space: nowrap;
-      }
-
-      .vp-card-val.is-charge { color: var(--vp-charge); }
-      .vp-card-val.is-discharge { color: var(--vp-discharge); }
-      .vp-card-val.is-export { color: var(--vp-export); }
-
-      .vp-info {
+      .vp-info-bar {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        font-size: 11.5px;
+        background: var(--vp-card);
+        border: 1px solid var(--vp-border);
+        border-radius: 9px;
+        padding: 6px 10px;
+        font-size: 11px;
       }
 
       .vp-reason {
@@ -196,108 +286,168 @@
         min-width: 0;
       }
 
-      .vp-price {
+      .vp-cancel-chip {
         flex-shrink: 0;
+        border: none;
+        background: rgba(14, 165, 233, 0.16);
+        color: var(--vp-charge);
+        border-radius: 999px;
+        padding: 3px 8px;
+        font-size: 10px;
         font-weight: 700;
-        color: var(--vp-text);
-      }
-
-      .vp-controls {
-        display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 6px;
-      }
-
-      .vp-controls.is-hidden {
+        cursor: pointer;
         display: none;
       }
 
-      .vp-btn {
+      /* Segmented Pill Control */
+      .vp-seg-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .vp-seg {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 3px;
+        padding: 3px;
+        border-radius: 10px;
+        background: var(--vp-card);
         border: 1px solid var(--vp-border);
-        background: var(--vp-surface);
-        color: var(--vp-text);
-        border-radius: 8px;
-        padding: 8px 2px;
+      }
+
+      .vp-seg-btn {
+        border: none;
+        background: transparent;
+        color: var(--vp-muted);
+        border-radius: 7px;
+        padding: 7px 2px;
         font-size: 10.5px;
         font-weight: 700;
         cursor: pointer;
-        text-align: center;
+        transition: background 0.18s ease, color 0.18s ease;
       }
 
-      .vp-btn.is-active {
+      .vp-seg-btn.is-active {
         background: var(--vp-charge);
-        border-color: var(--vp-charge);
         color: #ffffff;
+        box-shadow: 0 1px 4px rgba(14, 165, 233, 0.35);
       }
 
-      .vp-btn:disabled {
-        opacity: 0.55;
-        cursor: default;
+      .vp-seg-btn.is-pending {
+        background: var(--vp-card-strong);
+        color: var(--vp-text);
       }
+
+      .vp-seg-btn:disabled { opacity: 0.5; cursor: default; }
+
+      .vp-dur-row {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 5px;
+        padding: 4px 6px;
+        border-radius: 9px;
+        background: var(--vp-card);
+        border: 1px solid var(--vp-border);
+      }
+
+      .vp-dur-row.is-open { display: flex; }
+
+      .vp-dur-label {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: var(--vp-muted);
+        padding-left: 4px;
+        white-space: nowrap;
+      }
+
+      .vp-dur-btns {
+        display: flex;
+        gap: 4px;
+      }
+
+      .vp-dur-btn {
+        border: 1px solid var(--vp-border);
+        background: var(--vp-card-strong);
+        color: var(--vp-text);
+        border-radius: 6px;
+        padding: 4px 9px;
+        font-size: 10.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .is-hidden { display: none !important; }
     </style>
   </head>
   <body class="homey-widget">
     <div class="vp-root" id="vp-root">
-      <div>
-        <div class="vp-top">
-          <div class="vp-top-left">
+      <div class="vp-top">
+        <div class="vp-top-left">
+          <div class="vp-badges">
             <span class="vp-badge mode-HOLD" id="vp-mode">Hold</span>
+            <span class="vp-pill" id="vp-fresh"><span class="vp-live-dot" id="vp-dot"></span><span id="vp-fresh-txt">Live</span></span>
             <span class="vp-pill" id="vp-dry-run" style="display:none;">DRY RUN</span>
             <span class="vp-pill is-ev" id="vp-ev" style="display:none;">EV</span>
             <span class="vp-pill is-alarm" id="vp-alarm" style="display:none;">ALARM</span>
           </div>
-          <div class="vp-soc-wrap">
+          <div class="vp-eta" id="vp-eta"></div>
+        </div>
+        <div class="vp-top-right">
+          <div class="vp-soc-row">
             <span class="vp-savings" id="vp-savings">€0.00</span>
             <span class="vp-soc" id="vp-soc">--%</span>
           </div>
-        </div>
-        <div class="vp-soc-bar" style="margin-top:8px;">
-          <div class="vp-soc-fill" id="vp-soc-fill"></div>
+          <div class="vp-price-sub" id="vp-price-sub"></div>
         </div>
       </div>
 
-      <div class="vp-grid">
+      <div class="vp-flow-wrap" id="vp-flow-wrap">
+        <svg class="vp-flow-svg" id="vp-flow-svg" viewBox="0 0 360 162"></svg>
+      </div>
+
+      <div class="vp-grid is-hidden" id="vp-compact-grid">
         <div class="vp-card">
-          <div class="vp-card-left">
-            <div class="vp-card-label" id="lbl-bat">Battery</div>
-            <div class="vp-card-sub" id="sub-bat">--</div>
-          </div>
-          <div class="vp-card-val" id="val-bat">-- W</div>
+          <div><div class="vp-card-label" id="c-lbl-bat">Battery</div><div class="vp-card-sub" id="c-sub-bat">--</div></div>
+          <div class="vp-card-val" id="c-val-bat">-- W</div>
         </div>
         <div class="vp-card">
-          <div class="vp-card-left">
-            <div class="vp-card-label" id="lbl-p1">Grid P1</div>
-            <div class="vp-card-sub" id="sub-p1">--</div>
-          </div>
-          <div class="vp-card-val" id="val-p1">-- W</div>
+          <div><div class="vp-card-label" id="c-lbl-p1">Grid</div><div class="vp-card-sub" id="c-sub-p1">--</div></div>
+          <div class="vp-card-val" id="c-val-p1">-- W</div>
         </div>
         <div class="vp-card">
-          <div class="vp-card-left">
-            <div class="vp-card-label" id="lbl-pv">Solar PV</div>
-            <div class="vp-card-sub" id="sub-pv">Solar</div>
-          </div>
-          <div class="vp-card-val" id="val-pv">-- W</div>
+          <div><div class="vp-card-label" id="c-lbl-pv">Solar</div><div class="vp-card-sub" id="c-sub-pv">Solar</div></div>
+          <div class="vp-card-val" id="c-val-pv">-- W</div>
         </div>
         <div class="vp-card">
-          <div class="vp-card-left">
-            <div class="vp-card-label" id="lbl-home">Home</div>
-            <div class="vp-card-sub" id="sub-home">Usage</div>
-          </div>
-          <div class="vp-card-val" id="val-home">-- W</div>
+          <div><div class="vp-card-label" id="c-lbl-home">Home</div><div class="vp-card-sub" id="c-sub-home">Usage</div></div>
+          <div class="vp-card-val" id="c-val-home">-- W</div>
         </div>
       </div>
 
-      <div class="vp-info">
+      <div class="vp-info-bar">
         <div class="vp-reason" id="vp-reason">Loading VenusPilot...</div>
-        <div class="vp-price" id="vp-price"></div>
+        <button class="vp-cancel-chip" type="button" id="vp-cancel-ov">Auto</button>
       </div>
 
-      <div class="vp-controls" id="vp-controls">
-        <button class="vp-btn" type="button" data-mode="AUTO" id="btn-auto">AUTO</button>
-        <button class="vp-btn" type="button" data-mode="HOLD" id="btn-hold">HOLD</button>
-        <button class="vp-btn" type="button" data-mode="CHARGE" id="btn-charge">CHARGE</button>
-        <button class="vp-btn" type="button" data-mode="DISCHARGE" id="btn-discharge">DISCH</button>
-        <button class="vp-btn" type="button" data-mode="EXPORT" id="btn-export">EXPORT</button>
+      <div class="vp-seg-wrap" id="vp-controls">
+        <div class="vp-seg">
+          <button class="vp-seg-btn" type="button" data-mode="AUTO" id="btn-auto">Auto</button>
+          <button class="vp-seg-btn" type="button" data-mode="HOLD" id="btn-hold">Hold</button>
+          <button class="vp-seg-btn" type="button" data-mode="CHARGE" id="btn-charge">Charge</button>
+          <button class="vp-seg-btn" type="button" data-mode="DISCHARGE" id="btn-discharge">Disch</button>
+          <button class="vp-seg-btn" type="button" data-mode="EXPORT" id="btn-export">Export</button>
+        </div>
+        <div class="vp-dur-row" id="vp-dur-row">
+          <span class="vp-dur-label" id="vp-dur-label">Duration</span>
+          <div class="vp-dur-btns">
+            <button class="vp-dur-btn" type="button" data-min="30">30m</button>
+            <button class="vp-dur-btn" type="button" data-min="60">1u</button>
+            <button class="vp-dur-btn" type="button" data-min="120">2u</button>
+            <button class="vp-dur-btn" type="button" data-min="240">4u</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -306,17 +456,26 @@
         try {
           var val = Homey && typeof Homey.__ === 'function' ? Homey.__(key) : null;
           if (val && val !== key) return val;
-        } catch (e) {
-          // fallback
-        }
+        } catch (e) {}
         return fallback;
       }
 
-      function fmtWatts(val, signed) {
+      function haptic(Homey) {
+        try {
+          if (Homey && typeof Homey.hapticFeedback === 'function') {
+            Homey.hapticFeedback();
+          }
+        } catch (e) {}
+      }
+
+      function fmtPower(val, signed) {
         if (typeof val !== 'number' || !isFinite(val)) return '-- W';
-        var r = Math.round(val);
-        if (signed && r > 0) return '+' + r + ' W';
-        return r + ' W';
+        var abs = Math.abs(val);
+        var sign = signed && val > 0 ? '+' : (val < 0 ? '-' : '');
+        if (abs >= 1000) {
+          return sign + (abs / 1000).toFixed(2) + ' kW';
+        }
+        return sign + Math.round(abs) + ' W';
       }
 
       function fmtEur(val, digits) {
@@ -324,32 +483,221 @@
         return '€' + val.toFixed(digits);
       }
 
+      function fmtDuration(minutes) {
+        var m = Math.max(1, Math.round(minutes));
+        if (m < 60) return m + 'm';
+        var h = Math.floor(m / 60);
+        var rem = m % 60;
+        return rem > 0 ? h + 'u ' + rem + 'm' : h + 'u';
+      }
+
+      function clearNode(node) {
+        while (node.firstChild) node.removeChild(node.firstChild);
+      }
+
+      function svgEl(tag, attrs, text) {
+        var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        Object.keys(attrs || {}).forEach(function (k) {
+          el.setAttribute(k, String(attrs[k]));
+        });
+        if (text !== undefined && text !== null) el.textContent = String(text);
+        return el;
+      }
+
+      function flowDurationSec(watts) {
+        var abs = Math.abs(watts || 0);
+        if (abs < 25) return 0;
+        return Math.max(0.45, Math.min(2.2, 1600 / Math.max(300, abs)));
+      }
+
+      function renderEnergyFlow(data, labels) {
+        var svg = document.getElementById('vp-flow-svg');
+        clearNode(svg);
+
+        var pvW = typeof data.pv_power_w === 'number' && isFinite(data.pv_power_w) ? data.pv_power_w : null;
+        var p1W = typeof data.p1_power_w === 'number' && isFinite(data.p1_power_w) ? data.p1_power_w : null;
+        var homeW = typeof data.home_net_load_w === 'number' && isFinite(data.home_net_load_w) ? data.home_net_load_w : null;
+        var batW = typeof data.battery_power_w === 'number' && isFinite(data.battery_power_w) ? data.battery_power_w : null;
+        var soc = typeof data.soc_pct === 'number' && isFinite(data.soc_pct) ? Math.max(0, Math.min(100, data.soc_pct)) : null;
+
+        // 4 curved paths meeting at center hub (180, 81)
+        var wires = [
+          {
+            d: 'M 118 38 C 154 38, 160 68, 180 81',
+            w: pvW || 0,
+            color: '#f59e0b',
+            rev: false,
+          },
+          {
+            d: 'M 242 38 C 206 38, 200 68, 180 81',
+            w: p1W || 0,
+            color: (p1W !== null && p1W < -25) ? '#10b981' : '#f97316',
+            rev: (p1W !== null && p1W < -25),
+          },
+          {
+            d: 'M 180 81 C 160 94, 154 124, 118 124',
+            w: homeW || 0,
+            color: '#38bdf8',
+            rev: false,
+          },
+          {
+            d: 'M 180 81 C 200 94, 206 124, 242 124',
+            w: batW || 0,
+            color: (batW !== null && batW > 25) ? '#0ea5e9' : '#10b981',
+            rev: (batW !== null && batW < -25),
+          },
+        ];
+
+        wires.forEach(function (wire) {
+          svg.appendChild(svgEl('path', { d: wire.d, class: 'vp-wire-bg' }));
+          var dur = flowDurationSec(wire.w);
+          if (dur > 0) {
+            svg.appendChild(svgEl('path', {
+              d: wire.d,
+              class: 'vp-wire-flow' + (wire.rev ? ' is-rev' : ''),
+              stroke: wire.color,
+              style: 'animation-duration:' + dur.toFixed(2) + 's',
+            }));
+          }
+        });
+
+        // Center glowing hub
+        svg.appendChild(svgEl('circle', { cx: 180, cy: 81, r: 14, fill: 'var(--vp-hub-bg)', stroke: 'var(--vp-border)', 'stroke-width': 1.5 }));
+        svg.appendChild(svgEl('path', {
+          d: 'M 182 73 L 175 82 H 180 L 178 89 L 185 80 H 180 Z',
+          fill: '#0ea5e9',
+        }));
+
+        // Helper to draw a node card
+        function drawNode(x, y, accent, title, val, sub, fillPct) {
+          var w = 116;
+          var h = 58;
+          svg.appendChild(svgEl('rect', { x: x, y: y, width: w, height: h, rx: 11, class: 'vp-node-box' }));
+          // Accent side bar
+          svg.appendChild(svgEl('rect', { x: x + 1, y: y + 10, width: 3.5, height: h - 20, rx: 2, fill: accent }));
+          // Optional liquid battery fill at bottom of battery node
+          if (typeof fillPct === 'number') {
+            svg.appendChild(svgEl('rect', { x: x + 12, y: y + h - 7, width: w - 22, height: 3.5, rx: 2, fill: 'rgba(127,127,127,0.2)' }));
+            svg.appendChild(svgEl('rect', { x: x + 12, y: y + h - 7, width: ((w - 22) * fillPct / 100).toFixed(1), height: 3.5, rx: 2, fill: accent }));
+          }
+          svg.appendChild(svgEl('text', { x: x + 12, y: y + 17, class: 'vp-node-label' }, title));
+          svg.appendChild(svgEl('text', { x: x + 12, y: y + 36, class: 'vp-node-val' }, val));
+          svg.appendChild(svgEl('text', { x: x + 12, y: y + 49, class: 'vp-node-sub' }, sub));
+        }
+
+        var pvSub = pvW !== null ? labels.generating : '--';
+        var p1Sub = '--';
+        var p1Accent = '#64748b';
+        if (p1W !== null) {
+          if (p1W < -25) { p1Sub = labels.exporting; p1Accent = '#10b981'; }
+          else if (p1W > 25) { p1Sub = labels.importing; p1Accent = '#f97316'; }
+          else { p1Sub = labels.zero_grid; p1Accent = '#10b981'; }
+        }
+        var batSub = labels.idle;
+        var batAccent = '#64748b';
+        if (data.charging_state === 'charging') { batSub = labels.charging; batAccent = '#0ea5e9'; }
+        else if (data.charging_state === 'discharging') { batSub = labels.discharging; batAccent = '#10b981'; }
+
+        drawNode(2, 9, '#f59e0b', labels.solar_pv, fmtPower(pvW, false), pvSub);
+        drawNode(242, 9, p1Accent, labels.grid_p1, fmtPower(p1W, true), p1Sub);
+        drawNode(2, 95, '#38bdf8', labels.home, fmtPower(homeW, false), labels.consuming);
+        drawNode(242, 95, batAccent, labels.battery + (soc !== null ? ' · ' + Math.round(soc) + '%' : ''), fmtPower(batW, true), batSub, soc);
+      }
+
+      function computeEta(data, labels) {
+        var soc = data.soc_pct;
+        var batW = data.battery_power_w;
+        var capKwh = typeof data.battery_capacity_kwh === 'number' && isFinite(data.battery_capacity_kwh) ? data.battery_capacity_kwh : 5.12;
+        if (typeof soc !== 'number' || !isFinite(soc) || typeof batW !== 'number' || !isFinite(batW)) return '';
+
+        if (batW > 50) {
+          var target = typeof data.target_soc_pct === 'number' && data.target_soc_pct > soc ? data.target_soc_pct : 100;
+          var neededKwh = ((target - soc) / 100) * capKwh;
+          if (neededKwh <= 0.02) return '';
+          var mins = (neededKwh / (batW / 1000)) * 60;
+          return labels.eta_full + ' ~' + fmtDuration(mins) + ' (→' + Math.round(target) + '%)';
+        }
+        if (batW < -50) {
+          var minSoc = 10;
+          var usableKwh = Math.max(0, (soc - minSoc) / 100) * capKwh;
+          if (usableKwh <= 0.02) return '';
+          var minsLeft = (usableKwh / (Math.abs(batW) / 1000)) * 60;
+          return labels.eta_left + ' ~' + fmtDuration(minsLeft);
+        }
+        return '';
+      }
+
       function onHomeyReady(Homey) {
         var settings = Homey.getSettings() || {};
+        var isCompact = settings.layout_style === 'compact';
         var showControls = settings.show_controls !== false;
-        var rootEl = document.getElementById('vp-root');
-        var controlsEl = document.getElementById('vp-controls');
-        var widgetHeight = showControls ? 290 : 244;
+        var pendingManualMode = null;
 
+        var rootEl = document.getElementById('vp-root');
+        var flowWrap = document.getElementById('vp-flow-wrap');
+        var compactGrid = document.getElementById('vp-compact-grid');
+        var controlsEl = document.getElementById('vp-controls');
+        var durRow = document.getElementById('vp-dur-row');
+        var cancelOvBtn = document.getElementById('vp-cancel-ov');
+
+        if (isCompact) {
+          flowWrap.classList.add('is-hidden');
+          compactGrid.classList.remove('is-hidden');
+        }
         if (!showControls) {
-          rootEl.classList.add('no-controls');
           controlsEl.classList.add('is-hidden');
         }
 
-        document.getElementById('lbl-bat').textContent = tr(Homey, 'widget.battery', 'Battery');
-        document.getElementById('lbl-p1').textContent = tr(Homey, 'widget.grid_p1', 'Grid P1');
-        document.getElementById('lbl-pv').textContent = tr(Homey, 'widget.solar_pv', 'Solar PV');
-        document.getElementById('lbl-home').textContent = tr(Homey, 'widget.home', 'Home');
-        document.getElementById('sub-pv').textContent = tr(Homey, 'widget.generating', 'Solar');
-        document.getElementById('sub-home').textContent = tr(Homey, 'widget.consuming', 'Usage');
+        function calcHeight(durOpen) {
+          var base = isCompact ? 290 : 344;
+          if (!showControls) base -= 46;
+          if (durOpen && showControls) base += 38;
+          return base;
+        }
+
+        function updateHeight(durOpen) {
+          var h = calcHeight(durOpen);
+          rootEl.style.height = h + 'px';
+          try {
+            if (typeof Homey.setHeight === 'function') Homey.setHeight(h);
+          } catch (e) {}
+        }
+
+        var labels = {
+          battery: tr(Homey, 'widget.battery', 'Battery'),
+          grid_p1: tr(Homey, 'widget.grid_p1', 'Grid'),
+          solar_pv: tr(Homey, 'widget.solar_pv', 'Solar'),
+          home: tr(Homey, 'widget.home', 'Home'),
+          charging: tr(Homey, 'widget.charging', 'Charging'),
+          discharging: tr(Homey, 'widget.discharging', 'Discharging'),
+          idle: tr(Homey, 'widget.idle', 'Idle'),
+          importing: tr(Homey, 'widget.importing', 'Import'),
+          exporting: tr(Homey, 'widget.exporting', 'Export'),
+          zero_grid: tr(Homey, 'widget.zero_grid', 'Zero grid'),
+          generating: tr(Homey, 'widget.generating', 'Solar'),
+          consuming: tr(Homey, 'widget.consuming', 'Usage'),
+          live: tr(Homey, 'widget.live', 'Live'),
+          stale: tr(Homey, 'widget.stale', 'Stale'),
+          eta_full: tr(Homey, 'widget.eta_full', 'Full in'),
+          eta_left: tr(Homey, 'widget.eta_left', 'Left'),
+          buy: tr(Homey, 'widget.buy', 'Buy'),
+          sell: tr(Homey, 'widget.sell', 'Export'),
+        };
+
+        document.getElementById('c-lbl-bat').textContent = labels.battery;
+        document.getElementById('c-lbl-p1').textContent = labels.grid_p1;
+        document.getElementById('c-lbl-pv').textContent = labels.solar_pv;
+        document.getElementById('c-lbl-home').textContent = labels.home;
+        document.getElementById('c-sub-pv').textContent = labels.generating;
+        document.getElementById('c-sub-home').textContent = labels.consuming;
         document.getElementById('vp-dry-run').textContent = tr(Homey, 'widget.dry_run', 'DRY RUN');
-        document.getElementById('vp-ev').textContent = tr(Homey, 'widget.ev_active', 'EV');
-        document.getElementById('vp-reason').textContent = tr(Homey, 'widget.loading', 'Loading VenusPilot...');
-        document.getElementById('btn-auto').textContent = tr(Homey, 'widget.btn_auto', 'AUTO');
-        document.getElementById('btn-hold').textContent = tr(Homey, 'widget.btn_hold', 'HOLD');
-        document.getElementById('btn-charge').textContent = tr(Homey, 'widget.btn_charge', 'CHARGE');
-        document.getElementById('btn-discharge').textContent = tr(Homey, 'widget.btn_discharge', 'DISCH');
-        document.getElementById('btn-export').textContent = tr(Homey, 'widget.btn_export', 'EXPORT');
+        document.getElementById('vp-dur-label').textContent = tr(Homey, 'widget.dur_label', 'Duration');
+        cancelOvBtn.textContent = tr(Homey, 'widget.cancel_auto', 'Auto');
+        document.getElementById('btn-auto').textContent = tr(Homey, 'widget.btn_auto', 'Auto');
+        document.getElementById('btn-hold').textContent = tr(Homey, 'widget.btn_hold', 'Hold');
+        document.getElementById('btn-charge').textContent = tr(Homey, 'widget.btn_charge', 'Charge');
+        document.getElementById('btn-discharge').textContent = tr(Homey, 'widget.btn_discharge', 'Disch');
+        document.getElementById('btn-export').textContent = tr(Homey, 'widget.btn_export', 'Export');
 
         function applySnapshot(data) {
           if (!data || !data.configured) {
@@ -362,8 +710,23 @@
           modeEl.textContent = tr(Homey, 'widget.mode_' + mode, mode);
           modeEl.className = 'vp-badge mode-' + mode;
 
+          var isStale = Boolean(data.p1_stale) || (typeof data.battery_age_s === 'number' && data.battery_age_s > 90);
+          document.getElementById('vp-dot').className = 'vp-live-dot' + (isStale ? ' is-stale' : '');
+          document.getElementById('vp-fresh-txt').textContent = isStale ? labels.stale : labels.live;
+
           document.getElementById('vp-dry-run').style.display = data.dry_run ? 'inline-flex' : 'none';
-          document.getElementById('vp-ev').style.display = data.ev_charging ? 'inline-flex' : 'none';
+
+          var evEl = document.getElementById('vp-ev');
+          if (data.ev_charging) {
+            evEl.style.display = 'inline-flex';
+            var evTxt = tr(Homey, 'widget.ev_active', 'EV');
+            if (typeof data.ev_power_w === 'number' && data.ev_power_w > 50) {
+              evTxt += ' ' + fmtPower(data.ev_power_w, false);
+            }
+            evEl.textContent = evTxt;
+          } else {
+            evEl.style.display = 'none';
+          }
 
           var alarmEl = document.getElementById('vp-alarm');
           if (data.alarm_active) {
@@ -375,63 +738,112 @@
 
           var hasSoc = typeof data.soc_pct === 'number' && isFinite(data.soc_pct);
           document.getElementById('vp-soc').textContent = hasSoc ? Math.round(data.soc_pct) + '%' : '--%';
-          var fillEl = document.getElementById('vp-soc-fill');
-          fillEl.style.width = hasSoc ? Math.max(0, Math.min(100, data.soc_pct)) + '%' : '0%';
-          fillEl.className = 'vp-soc-fill mode-' + mode;
-
           document.getElementById('vp-savings').textContent = fmtEur(data.savings_today_eur, 2);
 
-          // Battery power card
-          var batVal = document.getElementById('val-bat');
-          var batSub = document.getElementById('sub-bat');
-          batVal.textContent = fmtWatts(data.battery_power_w, true);
-          batVal.className = 'vp-card-val';
-          if (data.charging_state === 'charging') {
-            batSub.textContent = tr(Homey, 'widget.charging', 'Charging');
-            batVal.classList.add('is-charge');
-          } else if (data.charging_state === 'discharging') {
-            batSub.textContent = tr(Homey, 'widget.discharging', 'Discharging');
-            batVal.classList.add('is-discharge');
-          } else {
-            batSub.textContent = tr(Homey, 'widget.idle', 'Idle');
-          }
-
-          // Grid P1 card
-          var p1Val = document.getElementById('val-p1');
-          var p1Sub = document.getElementById('sub-p1');
-          p1Val.textContent = fmtWatts(data.p1_power_w, true);
-          p1Val.className = 'vp-card-val';
-          if (typeof data.p1_power_w === 'number' && isFinite(data.p1_power_w)) {
-            if (data.p1_power_w < -25) {
-              p1Sub.textContent = tr(Homey, 'widget.exporting', 'Export');
-              p1Val.classList.add('is-export');
-            } else if (data.p1_power_w > 25) {
-              p1Sub.textContent = tr(Homey, 'widget.importing', 'Import');
-            } else {
-              p1Sub.textContent = tr(Homey, 'widget.idle', 'Idle');
-            }
-          } else {
-            p1Sub.textContent = '--';
-          }
-
-          // Solar & Home cards
-          document.getElementById('val-pv').textContent = fmtWatts(data.pv_power_w, false);
-          document.getElementById('val-home').textContent = fmtWatts(data.home_net_load_w, false);
-
-          // Reason & current tariff
-          document.getElementById('vp-reason').textContent = data.reason || tr(Homey, 'widget.waiting', 'Waiting for VenusPilot schedule...');
-          var priceEl = document.getElementById('vp-price');
+          // Price subtitle (buy / sell)
+          var priceParts = [];
           if (typeof data.price_buy_eur === 'number' && isFinite(data.price_buy_eur)) {
-            priceEl.textContent = fmtEur(data.price_buy_eur, 3) + '/kWh';
-          } else {
-            priceEl.textContent = '';
+            priceParts.push(labels.buy + ' ' + fmtEur(data.price_buy_eur, 3));
           }
+          if (typeof data.price_sell_eur === 'number' && isFinite(data.price_sell_eur)) {
+            priceParts.push(labels.sell + ' ' + fmtEur(data.price_sell_eur, 3));
+          }
+          document.getElementById('vp-price-sub').textContent = priceParts.join(' · ');
+
+          // ETA or override countdown
+          var etaParts = [];
+          var eta = computeEta(data, labels);
+          if (eta) etaParts.push(eta);
+          if (data.override_active && data.override_until_utc) {
+            var remMin = Math.max(1, Math.round((Date.parse(data.override_until_utc) - Date.now()) / 60000));
+            if (isFinite(remMin)) {
+              etaParts.push(tr(Homey, 'widget.override_left', 'Manual') + ': ' + fmtDuration(remMin));
+            }
+          }
+          document.getElementById('vp-eta').textContent = etaParts.join(' · ');
+
+          if (isCompact) {
+            document.getElementById('c-val-bat').textContent = fmtPower(data.battery_power_w, true);
+            document.getElementById('c-sub-bat').textContent = data.charging_state === 'charging'
+              ? labels.charging
+              : (data.charging_state === 'discharging' ? labels.discharging : labels.idle);
+            document.getElementById('c-val-p1').textContent = fmtPower(data.p1_power_w, true);
+            document.getElementById('c-sub-p1').textContent = typeof data.p1_power_w === 'number'
+              ? (data.p1_power_w < -25 ? labels.exporting : (data.p1_power_w > 25 ? labels.importing : labels.zero_grid))
+              : '--';
+            document.getElementById('c-val-pv').textContent = fmtPower(data.pv_power_w, false);
+            document.getElementById('c-val-home').textContent = fmtPower(data.home_net_load_w, false);
+          } else {
+            renderEnergyFlow(data, labels);
+          }
+
+          document.getElementById('vp-reason').textContent = data.reason || tr(Homey, 'widget.waiting', 'Waiting for VenusPilot schedule...');
+          cancelOvBtn.style.display = data.override_active ? 'inline-flex' : 'none';
 
           var activeOverride = data.override_active ? data.override_mode : 'AUTO';
-          controlsEl.querySelectorAll('.vp-btn').forEach(function (btn) {
-            btn.classList.toggle('is-active', btn.getAttribute('data-mode') === activeOverride);
+          controlsEl.querySelectorAll('.vp-seg-btn').forEach(function (btn) {
+            var m = btn.getAttribute('data-mode');
+            btn.classList.toggle('is-active', m === activeOverride && pendingManualMode === null);
+            btn.classList.toggle('is-pending', m === pendingManualMode);
           });
         }
+
+        function sendOverride(mode, durationMinutes) {
+          haptic(Homey);
+          pendingManualMode = null;
+          durRow.classList.remove('is-open');
+          updateHeight(false);
+
+          var allBtns = controlsEl.querySelectorAll('button');
+          allBtns.forEach(function (b) { b.disabled = true; });
+          cancelOvBtn.disabled = true;
+
+          Homey.api('POST', '/override', { mode: mode, duration_minutes: durationMinutes })
+            .then(applySnapshot)
+            .catch(function (err) {
+              document.getElementById('vp-reason').textContent = (err && err.message ? err.message : String(err));
+            })
+            .finally(function () {
+              allBtns.forEach(function (b) { b.disabled = false; });
+              cancelOvBtn.disabled = false;
+            });
+        }
+
+        controlsEl.querySelectorAll('.vp-seg-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var mode = btn.getAttribute('data-mode');
+            if (mode === 'AUTO') {
+              sendOverride('AUTO', 60);
+              return;
+            }
+            haptic(Homey);
+            if (pendingManualMode === mode) {
+              pendingManualMode = null;
+              durRow.classList.remove('is-open');
+              updateHeight(false);
+            } else {
+              pendingManualMode = mode;
+              durRow.classList.add('is-open');
+              updateHeight(true);
+            }
+            controlsEl.querySelectorAll('.vp-seg-btn').forEach(function (b) {
+              b.classList.toggle('is-pending', b.getAttribute('data-mode') === pendingManualMode);
+            });
+          });
+        });
+
+        durRow.querySelectorAll('.vp-dur-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var mins = parseInt(btn.getAttribute('data-min'), 10) || 60;
+            if (pendingManualMode) {
+              sendOverride(pendingManualMode, mins);
+            }
+          });
+        });
+
+        cancelOvBtn.addEventListener('click', function () {
+          sendOverride('AUTO', 60);
+        });
 
         function refresh() {
           Homey.api('GET', '/live')
@@ -441,24 +853,9 @@
             });
         }
 
-        controlsEl.querySelectorAll('.vp-btn').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            var targetMode = btn.getAttribute('data-mode');
-            var buttons = controlsEl.querySelectorAll('.vp-btn');
-            buttons.forEach(function (b) { b.disabled = true; });
-
-            Homey.api('POST', '/override', { mode: targetMode, duration_minutes: 60 })
-              .then(applySnapshot)
-              .catch(function (err) {
-                document.getElementById('vp-reason').textContent = (err && err.message ? err.message : String(err));
-              })
-              .finally(function () {
-                buttons.forEach(function (b) { b.disabled = false; });
-              });
-          });
-        });
-
-        Homey.ready({ height: widgetHeight });
+        var initialH = calcHeight(false);
+        rootEl.style.height = initialH + 'px';
+        Homey.ready({ height: initialH });
         refresh();
         setInterval(refresh, 10000);
       }

@@ -188,6 +188,8 @@ test('BatteryDevice getDashboardSnapshot awaits active poll and _destroyed guard
   assert.equal(snap.p1_power_w, 450);
   assert.equal(snap.pv_power_w, 1200);
   assert.equal(snap.home_net_load_w, 1650);
+  assert.equal(snap.battery_capacity_kwh, 5.12);
+  assert.equal(snap.p1_stale, false);
 
   // Destroy device and ensure subsequent poll does nothing
   await device.onUninit();
