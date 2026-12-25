@@ -4,6 +4,15 @@
     "en": "Shadow Mode (Dry Run)",
     "nl": "Shadow Mode (Proefmodus)"
   },
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Shadow Mode enabled",
+    "nl": "Shadow Mode ingeschakeld"
+  },
+  "insightsTitleFalse": {
+    "en": "Live Mode enabled",
+    "nl": "Live-modus ingeschakeld"
+  },
   "getable": true,
   "setable": false,
   "uiComponent": "sensor",

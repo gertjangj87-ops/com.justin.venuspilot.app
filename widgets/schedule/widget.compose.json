@@ -1,16 +1,16 @@
 {
   "name": {
-    "en": "VenusPilot Schedule",
-    "nl": "VenusPilot Schema"
+    "en": "VenusPilot Forecast",
+    "nl": "VenusPilot Voorspelling"
   },
-  "height": 360,
+  "height": 320,
   "settings": [
     {
       "id": "hours",
       "type": "dropdown",
       "title": {
-        "en": "Chart horizon",
-        "nl": "Grafiekhorizon"
+        "en": "Forecast horizon",
+        "nl": "Voorspellingshorizon"
       },
       "value": "24",
       "values": [
@@ -36,25 +36,12 @@
           }
         }
       ]
-    },
-    {
-      "id": "show_controls",
-      "type": "checkbox",
-      "title": {
-        "en": "Show quick mode controls",
-        "nl": "Toon snelle modusknoppen"
-      },
-      "value": true
     }
   ],
   "api": {
-    "getOverview": {
+    "getForecast": {
       "method": "GET",
-      "path": "/overview"
-    },
-    "setOverride": {
-      "method": "POST",
-      "path": "/override"
+      "path": "/forecast"
     }
   }
 }
