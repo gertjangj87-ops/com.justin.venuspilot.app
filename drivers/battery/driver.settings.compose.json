@@ -63,6 +63,26 @@
           "en": "Multiply AC power by -1 if charging shows negative in Homey Energy.",
           "nl": "Vermenigvuldig AC-vermogen met -1 als laden negatief wordt getoond in Homey Energy."
         }
+      },
+      {
+        "id": "battery_capacity_kwh",
+        "type": "number",
+        "label": {
+          "en": "Battery capacity",
+          "nl": "Accucapaciteit"
+        },
+        "value": 5.12,
+        "min": 1,
+        "max": 100,
+        "step": 0.01,
+        "units": {
+          "en": "kWh",
+          "nl": "kWh"
+        },
+        "hint": {
+          "en": "Used for time-to-full / autonomy estimates in the Live widget (5.12 kWh per Marstek Venus E 3.0).",
+          "nl": "Gebruikt voor tijd-tot-vol / autonomieschatting in de Actueel-widget (5,12 kWh per Marstek Venus E 3.0)."
+        }
       }
     ]
   }

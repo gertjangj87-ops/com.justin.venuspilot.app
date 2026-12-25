@@ -3,8 +3,33 @@
     "en": "VenusPilot Live",
     "nl": "VenusPilot Actueel"
   },
-  "height": 290,
+  "height": 344,
   "settings": [
+    {
+      "id": "layout_style",
+      "type": "dropdown",
+      "title": {
+        "en": "Layout style",
+        "nl": "Weergavestijl"
+      },
+      "value": "flow",
+      "values": [
+        {
+          "id": "flow",
+          "title": {
+            "en": "Energy Flow Diagram (Recommended)",
+            "nl": "Energiestroom-diagram (Aanbevolen)"
+          }
+        },
+        {
+          "id": "compact",
+          "title": {
+            "en": "Compact KPI Tiles",
+            "nl": "Compacte KPI-tegels"
+          }
+        }
+      ]
+    },
     {
       "id": "show_controls",
       "type": "checkbox",
