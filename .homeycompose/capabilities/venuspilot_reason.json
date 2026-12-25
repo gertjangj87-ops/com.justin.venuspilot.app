@@ -1,0 +1,10 @@
+{
+  "type": "string",
+  "title": {
+    "en": "Plan Reason",
+    "nl": "Planreden"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

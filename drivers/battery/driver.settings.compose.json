@@ -1,0 +1,69 @@
+[
+  {
+    "type": "group",
+    "label": {
+      "en": "VenusPilot Connection",
+      "nl": "VenusPilot-verbinding"
+    },
+    "children": [
+      {
+        "id": "url",
+        "type": "text",
+        "label": {
+          "en": "VenusPilot URL",
+          "nl": "VenusPilot URL"
+        },
+        "value": "",
+        "hint": {
+          "en": "Local HTTP address of VenusPilot (e.g. http://192.168.1.x:8080).",
+          "nl": "Lokaal HTTP-adres van VenusPilot (bijv. http://192.168.1.x:8080)."
+        }
+      },
+      {
+        "id": "api_key",
+        "type": "password",
+        "label": {
+          "en": "API Key / WEBHOOK_SECRET",
+          "nl": "API-key / WEBHOOK_SECRET"
+        },
+        "value": "",
+        "hint": {
+          "en": "Optional secret sent as X-API-Key header on POST and authenticated GET requests.",
+          "nl": "Optionele sleutel die als X-API-Key header wordt meegestuurd bij POST-calls en beveiligde GET-calls."
+        }
+      },
+      {
+        "id": "poll_interval",
+        "type": "number",
+        "label": {
+          "en": "Live poll interval",
+          "nl": "Live poll-interval"
+        },
+        "value": 10,
+        "min": 5,
+        "max": 300,
+        "units": {
+          "en": "seconds",
+          "nl": "seconden"
+        },
+        "hint": {
+          "en": "Interval for lightweight /api/live updates. Status refreshes every 60 seconds and schedule every 5 minutes (or on mode/quarter change).",
+          "nl": "Interval voor lichtgewicht /api/live-updates. Status ververst elke 60 seconden en schema elke 5 minuten (of bij modus-/kwartierwissel)."
+        }
+      },
+      {
+        "id": "invert_power",
+        "type": "checkbox",
+        "label": {
+          "en": "Invert power sign",
+          "nl": "Vermogen omkeren"
+        },
+        "value": false,
+        "hint": {
+          "en": "Multiply AC power by -1 if charging shows negative in Homey Energy.",
+          "nl": "Vermenigvuldig AC-vermogen met -1 als laden negatief wordt getoond in Homey Energy."
+        }
+      }
+    ]
+  }
+]

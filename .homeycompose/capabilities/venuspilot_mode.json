@@ -1,0 +1,48 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Operating Mode",
+    "nl": "Actieve modus"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/capabilities/venuspilot_mode.svg",
+  "values": [
+    {
+      "id": "CHARGE",
+      "title": {
+        "en": "Charging",
+        "nl": "Laden"
+      }
+    },
+    {
+      "id": "HOLD",
+      "title": {
+        "en": "Hold",
+        "nl": "Wachten"
+      }
+    },
+    {
+      "id": "DISCHARGE",
+      "title": {
+        "en": "Discharging",
+        "nl": "Ontladen"
+      }
+    },
+    {
+      "id": "EXPORT",
+      "title": {
+        "en": "Exporting",
+        "nl": "Terugleveren"
+      }
+    },
+    {
+      "id": "EV_PAUSE",
+      "title": {
+        "en": "EV Pause",
+        "nl": "EV-pauze"
+      }
+    }
+  ]
+}

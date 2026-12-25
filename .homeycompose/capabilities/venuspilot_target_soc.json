@@ -1,0 +1,15 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Target SoC",
+    "nl": "Doel-SoC"
+  },
+  "units": {
+    "en": "%",
+    "nl": "%"
+  },
+  "decimals": 0,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

@@ -1,0 +1,15 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Measured Efficiency (RTE)",
+    "nl": "Gemeten rendement (RTE)"
+  },
+  "units": {
+    "en": "%",
+    "nl": "%"
+  },
+  "decimals": 1,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

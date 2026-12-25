@@ -1,0 +1,76 @@
+{
+  "name": {
+    "en": "VenusPilot Battery",
+    "nl": "VenusPilot Batterij"
+  },
+  "class": "battery",
+  "energy": {
+    "homeBattery": true,
+    "meterPowerImportedCapability": "meter_power.charged",
+    "meterPowerExportedCapability": "meter_power.discharged"
+  },
+  "capabilities": [
+    "measure_battery",
+    "measure_power",
+    "battery_charging_state",
+    "meter_power.charged",
+    "meter_power.discharged",
+    "measure_voltage",
+    "venuspilot_mode",
+    "venuspilot_override_mode",
+    "venuspilot_override_active",
+    "venuspilot_ev_charging",
+    "venuspilot_reason",
+    "venuspilot_price_buy",
+    "venuspilot_price_sell",
+    "venuspilot_target_soc",
+    "venuspilot_savings_today",
+    "venuspilot_measured_rte",
+    "venuspilot_days_since_balance",
+    "venuspilot_tomorrow_prices",
+    "venuspilot_dry_run",
+    "alarm_generic",
+    "venuspilot_alarm_detail"
+  ],
+  "capabilitiesOptions": {
+    "meter_power.charged": {
+      "title": {
+        "en": "Charged energy",
+        "nl": "Geladen energie"
+      }
+    },
+    "meter_power.discharged": {
+      "title": {
+        "en": "Discharged energy",
+        "nl": "Ontladen energie"
+      }
+    },
+    "alarm_generic": {
+      "title": {
+        "en": "System / Circuit Breaker Alarm",
+        "nl": "Systeem- / Circuit Breaker-alarm"
+      }
+    }
+  },
+  "platforms": [
+    "local"
+  ],
+  "connectivity": [
+    "lan"
+  ],
+  "images": {
+    "small": "{{driverAssetsPath}}/images/small.png",
+    "large": "{{driverAssetsPath}}/images/large.png",
+    "xlarge": "{{driverAssetsPath}}/images/xlarge.png"
+  },
+  "pair": [
+    {
+      "id": "configure"
+    }
+  ],
+  "repair": [
+    {
+      "id": "configure"
+    }
+  ]
+}

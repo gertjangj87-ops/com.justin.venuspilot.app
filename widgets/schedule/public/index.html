@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      :root {
+        --vp-bg: var(--homey-background-color, #ffffff);
+        --vp-surface: rgba(127, 127, 127, 0.08);
+        --vp-border: var(--homey-line-color, rgba(127, 127, 127, 0.18));
+        --vp-text: var(--homey-text-color, #111827);
+        --vp-muted: var(--homey-text-color-light, #6b7280);
+        --vp-soc-line: var(--homey-text-color, #0f172a);
+        --vp-charge: #0ea5e9;
+        --vp-discharge: #10b981;
+        --vp-export: #f59e0b;
+        --vp-ev: #8b5cf6;
+        --vp-hold: #94a3b8;
+        --vp-danger: #ef4444;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        color: var(--vp-text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        overflow: hidden;
+      }
+
+      .vp-widget {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px 14px;
+        height: 100%;
+      }
+
+      .vp-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .vp-header-left {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        min-width: 0;
+      }
+
+      .vp-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        color: #ffffff;
+        background: var(--vp-hold);
+      }
+
+      .vp-badge.mode-CHARGE { background: var(--vp-charge); }
+      .vp-badge.mode-DISCHARGE { background: var(--vp-discharge); }
+      .vp-badge.mode-EXPORT { background: var(--vp-export); }
+      .vp-badge.mode-EV_PAUSE { background: var(--vp-ev); }
+      .vp-badge.mode-HOLD { background: var(--vp-hold); }
+
+      .vp-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 6px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 600;
+        background: var(--vp-surface);
+        color: var(--vp-muted);
+      }
+
+      .vp-pill.is-ev {
+        background: rgba(139, 92, 246, 0.16);
+        color: var(--vp-ev);
+      }
+
+      .vp-pill.is-alarm {
+        background: rgba(239, 68, 68, 0.16);
+        color: var(--vp-danger);
+      }
+
+      .vp-header-right {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .vp-soc {
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1;
+      }
+
+      .vp-savings {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--vp-discharge);
+      }
+
+      .vp-metrics {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+
+      .vp-metric {
+        background: var(--vp-surface);
+        border-radius: 8px;
+        padding: 6px 8px;
+        min-width: 0;
+      }
+
+      .vp-metric-label {
+        font-size: 10px;
+        color: var(--vp-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .vp-metric-value {
+        font-size: 13px;
+        font-weight: 700;
+        margin-top: 2px;
+        white-space: nowrap;
+      }
+
+      .vp-reason-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 11px;
+        color: var(--vp-muted);
+      }
+
+      .vp-reason-text {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+
+      .vp-prices {
+        flex-shrink: 0;
+        font-weight: 600;
+        color: var(--vp-text);
+      }
+
+      .vp-chart-wrap {
+        flex: 1;
+        min-height: 120px;
+        position: relative;
+        background: var(--vp-surface);
+        border-radius: 10px;
+        padding: 6px 8px 4px 8px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .vp-chart-svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .vp-controls {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 5px;
+      }
+
+      .vp-controls.is-hidden {
+        display: none;
+      }
+
+      .vp-btn {
+        border: 1px solid var(--vp-border);
+        background: var(--vp-surface);
+        color: var(--vp-text);
+        border-radius: 7px;
+        padding: 6px 2px;
+        font-size: 10px;
+        font-weight: 700;
+        cursor: pointer;
+        text-align: center;
+      }
+
+      .vp-btn.is-active {
+        background: var(--vp-charge);
+        border-color: var(--vp-charge);
+        color: #ffffff;
+      }
+
+      .vp-btn:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+    </style>
+  </head>
+  <body class="homey-widget">
+    <div class="vp-widget" id="vp-root">
+      <div class="vp-header">
+        <div class="vp-header-left">
+          <span class="vp-badge mode-HOLD" id="vp-mode">HOLD</span>
+          <span class="vp-pill" id="vp-dry-run" style="display:none;">DRY RUN</span>
+          <span class="vp-pill is-ev" id="vp-ev" style="display:none;">EV</span>
+          <span class="vp-pill is-alarm" id="vp-alarm" style="display:none;">ALARM</span>
+        </div>
+        <div class="vp-header-right">
+          <span class="vp-savings" id="vp-savings">€0.00</span>
+          <span class="vp-soc" id="vp-soc">--%</span>
+        </div>
+      </div>
+
+      <div class="vp-metrics">
+        <div class="vp-metric">
+          <div class="vp-metric-label" id="lbl-bat">Battery</div>
+          <div class="vp-metric-value" id="vp-m-bat">-- W</div>
+        </div>
+        <div class="vp-metric">
+          <div class="vp-metric-label" id="lbl-p1">Grid P1</div>
+          <div class="vp-metric-value" id="vp-m-p1">-- W</div>
+        </div>
+        <div class="vp-metric">
+          <div class="vp-metric-label" id="lbl-pv">Solar PV</div>
+          <div class="vp-metric-value" id="vp-m-pv">-- W</div>
+        </div>
+        <div class="vp-metric">
+          <div class="vp-metric-label" id="lbl-home">Home</div>
+          <div class="vp-metric-value" id="vp-m-home">-- W</div>
+        </div>
+      </div>
+
+      <div class="vp-reason-row">
+        <div class="vp-reason-text" id="vp-reason">Loading VenusPilot schedule...</div>
+        <div class="vp-prices" id="vp-prices"></div>
+      </div>
+
+      <div class="vp-chart-wrap" id="vp-chart-wrap">
+        <svg class="vp-chart-svg" id="vp-chart" viewBox="0 0 400 130"></svg>
+      </div>
+
+      <div class="vp-controls" id="vp-controls">
+        <button class="vp-btn" type="button" data-mode="AUTO" id="btn-auto">AUTO</button>
+        <button class="vp-btn" type="button" data-mode="HOLD" id="btn-hold">HOLD</button>
+        <button class="vp-btn" type="button" data-mode="CHARGE" id="btn-charge">CHARGE</button>
+        <button class="vp-btn" type="button" data-mode="DISCHARGE" id="btn-discharge">DISCH</button>
+        <button class="vp-btn" type="button" data-mode="EXPORT" id="btn-export">EXPORT</button>
+      </div>
+    </div>
+
+    <script type="text/javascript">
+      var MODE_COLORS = {
+        CHARGE: '#0ea5e9',
+        DISCHARGE: '#10b981',
+        EXPORT: '#f59e0b',
+        EV_PAUSE: '#8b5cf6',
+        HOLD: '#94a3b8',
+      };
+
+      var lastRenderedSlots = [];
+      var lastRenderedTimezone = 'Europe/Amsterdam';
+      var i18nNoSlots = 'No schedule slots available yet';
+
+      function tr(Homey, key, fallback) {
+        try {
+          var val = Homey && typeof Homey.__ === 'function' ? Homey.__(key) : null;
+          if (val && val !== key) return val;
+        } catch (e) {
+          // Use fallback
+        }
+        return fallback;
+      }
+
+      function fmtW(val) {
+        if (typeof val !== 'number' || !isFinite(val)) return '-- W';
+        var rounded = Math.round(val);
+        return (rounded > 0 ? '+' : '') + rounded + ' W';
+      }
+
+      function fmtEur(val, digits) {
+        if (typeof val !== 'number' || !isFinite(val)) return '--';
+        return '€' + val.toFixed(digits);
+      }
+
+      function clearNode(node) {
+        while (node.firstChild) {
+          node.removeChild(node.firstChild);
+        }
+      }
+
+      function svgEl(tag, attrs) {
+        var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        Object.keys(attrs || {}).forEach(function (key) {
+          el.setAttribute(key, String(attrs[key]));
+        });
+        return el;
+      }
+
+      function getChartSize() {
+        var wrap = document.getElementById('vp-chart-wrap');
+        var rect = wrap ? wrap.getBoundingClientRect() : null;
+        var w = rect && rect.width > 60 ? Math.round(rect.width - 16) : 380;
+        var h = rect && rect.height > 60 ? Math.round(rect.height - 10) : 130;
+        return { w: w, h: h };
+      }
+
+      function renderChart(slots, timezone) {
+        lastRenderedSlots = Array.isArray(slots) ? slots : [];
+        lastRenderedTimezone = timezone || 'Europe/Amsterdam';
+
+        var svg = document.getElementById('vp-chart');
+        clearNode(svg);
+
+        var size = getChartSize();
+        var W = size.w;
+        var H = size.h;
+        svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+
+        if (lastRenderedSlots.length === 0) {
+          var emptyText = svgEl('text', {
+            x: Math.round(W / 2),
+            y: Math.round(H / 2) + 4,
+            'text-anchor': 'middle',
+            fill: 'var(--vp-muted)',
+            'font-size': 12,
+          });
+          emptyText.textContent = i18nNoSlots;
+          svg.appendChild(emptyText);
+          return;
+        }
+
+        var padL = 30;
+        var padR = 30;
+        var padT = 10;
+        var padB = 20;
+        var plotW = Math.max(40, W - padL - padR);
+        var plotH = Math.max(40, H - padT - padB);
+
+        var prices = lastRenderedSlots.map(function (s) {
+          return typeof s.price_buy_eur === 'number' ? s.price_buy_eur : 0;
+        });
+        var minP = Math.min.apply(null, prices.concat([0]));
+        var maxP = Math.max.apply(null, prices.concat([0.05]));
+        var rangeP = Math.max(0.05, maxP - minP);
+
+        function yPrice(p) {
+          return padT + plotH - ((p - minP) / rangeP) * plotH;
+        }
+
+        function ySoc(soc) {
+          var clamped = Math.max(0, Math.min(100, soc));
+          return padT + plotH - (clamped / 100) * plotH;
+        }
+
+        // Horizontal grid lines (0%, 50%, 100% SoC)
+        [0, 50, 100].forEach(function (pct) {
+          var y = ySoc(pct);
+          svg.appendChild(svgEl('line', {
+            x1: padL,
+            y1: y,
+            x2: W - padR,
+            y2: y,
+            stroke: 'rgba(127,127,127,0.22)',
+            'stroke-width': 1,
+            'stroke-dasharray': pct === 50 ? '3,3' : '',
+          }));
+        });
+
+        // Price bars colored by planned mode
+        var barW = plotW / lastRenderedSlots.length;
+        var zeroY = yPrice(0);
+        lastRenderedSlots.forEach(function (slot, idx) {
+          var p = typeof slot.price_buy_eur === 'number' ? slot.price_buy_eur : 0;
+          var y = yPrice(p);
+          var barTop = Math.min(y, zeroY);
+          var barH = Math.max(1.5, Math.abs(zeroY - y));
+          var color = MODE_COLORS[slot.mode] || MODE_COLORS.HOLD;
+          svg.appendChild(svgEl('rect', {
+            x: (padL + idx * barW).toFixed(2),
+            y: barTop.toFixed(2),
+            width: Math.max(1, barW - 0.6).toFixed(2),
+            height: barH.toFixed(2),
+            fill: color,
+            opacity: '0.48',
+            rx: 1,
+          }));
+        });
+
+        // Expected SoC line (contrasting color so it stays legible over CHARGE bars)
+        var points = [];
+        lastRenderedSlots.forEach(function (slot, idx) {
+          if (typeof slot.expected_soc_pct === 'number' && isFinite(slot.expected_soc_pct)) {
+            var x = padL + (idx + 0.5) * barW;
+            var y = ySoc(slot.expected_soc_pct);
+            points.push(x.toFixed(2) + ',' + y.toFixed(2));
+          }
+        });
+        if (points.length >= 2) {
+          svg.appendChild(svgEl('polyline', {
+            points: points.join(' '),
+            fill: 'none',
+            stroke: 'var(--vp-soc-line)',
+            'stroke-width': 2.2,
+            'stroke-linejoin': 'round',
+            'stroke-linecap': 'round',
+          }));
+        }
+
+        // Left axis labels (price min/max)
+        var maxLabel = svgEl('text', { x: padL - 4, y: padT + 7, 'text-anchor': 'end', fill: 'var(--vp-muted)', 'font-size': 9 });
+        maxLabel.textContent = maxP.toFixed(2);
+        svg.appendChild(maxLabel);
+
+        var minLabel = svgEl('text', { x: padL - 4, y: padT + plotH, 'text-anchor': 'end', fill: 'var(--vp-muted)', 'font-size': 9 });
+        minLabel.textContent = minP.toFixed(2);
+        svg.appendChild(minLabel);
+
+        // Right axis labels (SoC 100% / 0%)
+        var socTop = svgEl('text', { x: W - padR + 4, y: padT + 7, 'text-anchor': 'start', fill: 'var(--vp-soc-line)', 'font-size': 9 });
+        socTop.textContent = '100%';
+        svg.appendChild(socTop);
+
+        var socBot = svgEl('text', { x: W - padR + 4, y: padT + plotH, 'text-anchor': 'start', fill: 'var(--vp-soc-line)', 'font-size': 9 });
+        socBot.textContent = '0%';
+        svg.appendChild(socBot);
+
+        // Bottom time axis (4 ticks aligned to bar centers)
+        var tickCount = 4;
+        for (var i = 0; i <= tickCount; i += 1) {
+          var slotIdx = Math.min(lastRenderedSlots.length - 1, Math.round((i / tickCount) * (lastRenderedSlots.length - 1)));
+          var ts = Date.parse(lastRenderedSlots[slotIdx].start_utc);
+          if (!isFinite(ts)) continue;
+          var labelStr;
+          try {
+            labelStr = new Date(ts).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+              timeZone: lastRenderedTimezone,
+            });
+          } catch (e) {
+            labelStr = new Date(ts).toISOString().slice(11, 16);
+          }
+          var tx = padL + (slotIdx + 0.5) * barW;
+          var tEl = svgEl('text', {
+            x: tx.toFixed(1),
+            y: H - 5,
+            'text-anchor': i === 0 ? 'start' : (i === tickCount ? 'end' : 'middle'),
+            fill: 'var(--vp-muted)',
+            'font-size': 9.5,
+          });
+          tEl.textContent = labelStr;
+          svg.appendChild(tEl);
+        }
+      }
+
+      function onHomeyReady(Homey) {
+        var settings = Homey.getSettings() || {};
+        var hours = Number(settings.hours) || 24;
+        var showControls = settings.show_controls !== false;
+        var controlsEl = document.getElementById('vp-controls');
+
+        document.getElementById('lbl-bat').textContent = tr(Homey, 'widget.battery', 'Battery');
+        document.getElementById('lbl-p1').textContent = tr(Homey, 'widget.grid_p1', 'Grid P1');
+        document.getElementById('lbl-pv').textContent = tr(Homey, 'widget.solar_pv', 'Solar PV');
+        document.getElementById('lbl-home').textContent = tr(Homey, 'widget.home', 'Home');
+        document.getElementById('vp-dry-run').textContent = tr(Homey, 'widget.dry_run', 'DRY RUN');
+        document.getElementById('vp-ev').textContent = tr(Homey, 'widget.ev_active', 'EV');
+        document.getElementById('vp-reason').textContent = tr(Homey, 'widget.loading', 'Loading VenusPilot schedule...');
+        document.getElementById('btn-auto').textContent = tr(Homey, 'widget.btn_auto', 'AUTO');
+        document.getElementById('btn-hold').textContent = tr(Homey, 'widget.btn_hold', 'HOLD');
+        document.getElementById('btn-charge').textContent = tr(Homey, 'widget.btn_charge', 'CHARGE');
+        document.getElementById('btn-discharge').textContent = tr(Homey, 'widget.btn_discharge', 'DISCH');
+        document.getElementById('btn-export').textContent = tr(Homey, 'widget.btn_export', 'EXPORT');
+        i18nNoSlots = tr(Homey, 'widget.no_slots', 'No schedule slots available yet');
+
+        if (!showControls) {
+          controlsEl.classList.add('is-hidden');
+        }
+
+        if (typeof ResizeObserver === 'function') {
+          var chartWrap = document.getElementById('vp-chart-wrap');
+          var observer = new ResizeObserver(function () {
+            renderChart(lastRenderedSlots, lastRenderedTimezone);
+          });
+          observer.observe(chartWrap);
+        }
+
+        function applySnapshot(data) {
+          if (!data || !data.configured) {
+            document.getElementById('vp-reason').textContent = tr(Homey, 'widget.no_device', 'Pair a VenusPilot Battery device first.');
+            renderChart([], 'Europe/Amsterdam');
+            return;
+          }
+
+          var mode = data.active_mode || 'HOLD';
+          var modeEl = document.getElementById('vp-mode');
+          modeEl.textContent = mode;
+          modeEl.className = 'vp-badge mode-' + mode;
+
+          document.getElementById('vp-dry-run').style.display = data.dry_run ? 'inline-flex' : 'none';
+          document.getElementById('vp-ev').style.display = data.ev_charging ? 'inline-flex' : 'none';
+
+          var alarmEl = document.getElementById('vp-alarm');
+          if (data.alarm_active) {
+            alarmEl.style.display = 'inline-flex';
+            alarmEl.textContent = data.alarm_detail || 'ALARM';
+          } else {
+            alarmEl.style.display = 'none';
+          }
+
+          document.getElementById('vp-soc').textContent = typeof data.soc_pct === 'number'
+            ? Math.round(data.soc_pct) + '%'
+            : '--%';
+          document.getElementById('vp-savings').textContent = fmtEur(data.savings_today_eur, 2);
+
+          document.getElementById('vp-m-bat').textContent = fmtW(data.battery_power_w);
+          document.getElementById('vp-m-p1').textContent = fmtW(data.p1_power_w);
+          document.getElementById('vp-m-pv').textContent = typeof data.pv_power_w === 'number'
+            ? Math.round(data.pv_power_w) + ' W'
+            : '-- W';
+          document.getElementById('vp-m-home').textContent = typeof data.home_net_load_w === 'number'
+            ? Math.round(data.home_net_load_w) + ' W'
+            : '-- W';
+
+          document.getElementById('vp-reason').textContent = data.reason || tr(Homey, 'widget.waiting', 'Waiting for VenusPilot schedule...');
+          if (typeof data.price_buy_eur === 'number') {
+            document.getElementById('vp-prices').textContent = fmtEur(data.price_buy_eur, 3) + '/kWh';
+          } else {
+            document.getElementById('vp-prices').textContent = '';
+          }
+
+          var activeOverride = data.override_active ? data.override_mode : 'AUTO';
+          var buttons = controlsEl.querySelectorAll('.vp-btn');
+          buttons.forEach(function (btn) {
+            btn.classList.toggle('is-active', btn.getAttribute('data-mode') === activeOverride);
+          });
+
+          renderChart(data.slots || [], data.timezone);
+        }
+
+        function refresh() {
+          Homey.api('GET', '/overview?hours=' + encodeURIComponent(hours))
+            .then(applySnapshot)
+            .catch(function (err) {
+              document.getElementById('vp-reason').textContent = 'Error: ' + (err && err.message ? err.message : String(err));
+            });
+        }
+
+        controlsEl.querySelectorAll('.vp-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var targetMode = btn.getAttribute('data-mode');
+            var buttons = controlsEl.querySelectorAll('.vp-btn');
+            buttons.forEach(function (b) { b.disabled = true; });
+
+            Homey.api('POST', '/override', { mode: targetMode, duration_minutes: 60, hours: hours })
+              .then(applySnapshot)
+              .catch(function (err) {
+                document.getElementById('vp-reason').textContent = 'Override failed: ' + (err && err.message ? err.message : String(err));
+              })
+              .finally(function () {
+                buttons.forEach(function (b) { b.disabled = false; });
+              });
+          });
+        });
+
+        Homey.ready({ height: showControls ? 360 : 320 });
+        refresh();
+        setInterval(refresh, 20000);
+      }
+    </script>
+  </body>
+</html>
