@@ -331,4 +331,44 @@ test('repo hygiene, pair HTML safety, and Flow trigger non-collision', () => {
     fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'),
   );
   assert.deepEqual(pkg.dependencies || {}, {});
+
+  const widgetHtml = fs.readFileSync(
+    path.join(__dirname, '..', 'widgets', 'schedule', 'public', 'index.html'),
+    'utf8',
+  );
+  assert.equal(widgetHtml.includes('innerHTML'), false);
+});
+
+test('widget api getOverview and setOverride proxy through battery device', async () => {
+  const widgetApi = require('../widgets/schedule/api');
+
+  let lastOverride = null;
+  const fakeDevice = {
+    async getDashboardSnapshot({ maxHours }) {
+      return { active_mode: 'HOLD', maxHours, slots: [] };
+    },
+    async setBatteryOverride(mode, opts) {
+      lastOverride = { mode, opts };
+    },
+  };
+  const fakeHomey = {
+    drivers: {
+      getDriver(id) {
+        assert.equal(id, 'battery');
+        return { getDevices: () => [fakeDevice] };
+      },
+    },
+  };
+
+  const overview = await widgetApi.getOverview({ homey: fakeHomey, query: { hours: '36' } });
+  assert.equal(overview.configured, true);
+  assert.equal(overview.maxHours, 36);
+
+  const afterOverride = await widgetApi.setOverride({
+    homey: fakeHomey,
+    body: { mode: 'charge', duration_minutes: 90, hours: 12 },
+  });
+  assert.deepEqual(lastOverride, { mode: 'CHARGE', opts: { durationMinutes: 90 } });
+  assert.equal(afterOverride.configured, true);
+  assert.equal(afterOverride.maxHours, 12);
 });
