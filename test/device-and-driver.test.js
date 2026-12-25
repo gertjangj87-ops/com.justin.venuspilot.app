@@ -1,0 +1,294 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const Module = require('node:module');
+
+// Lightweight in-memory stub for `require('homey')` so device.js & driver.js can be tested cleanly.
+class FakeHomeyBase {
+  constructor() {
+    this._settings = {};
+    this._capabilities = new Map();
+    this._available = true;
+    this._unavailableReason = null;
+    this._listeners = new Map();
+    this._timers = new Set();
+    this.homey = {
+      setInterval: (fn, ms) => {
+        const id = setInterval(fn, ms);
+        id.unref?.();
+        this._timers.add(id);
+        return id;
+      },
+      clearInterval: (id) => {
+        clearInterval(id);
+        this._timers.delete(id);
+      },
+      setTimeout: (fn, ms) => {
+        const id = setTimeout(fn, ms);
+        id.unref?.();
+        this._timers.add(id);
+        return id;
+      },
+      clearTimeout: (id) => {
+        clearTimeout(id);
+        this._timers.delete(id);
+      },
+    };
+  }
+
+  log() {}
+  error() {}
+  getName() { return 'Marstek Venus E 3.0'; }
+  getSettings() { return this._settings; }
+  hasCapability(id) { return this._capabilities.has(id); }
+  async addCapability(id) { if (!this._capabilities.has(id)) this._capabilities.set(id, null); }
+  getCapabilityValue(id) { return this._capabilities.get(id) ?? null; }
+  async setCapabilityValue(id, value) { this._capabilities.set(id, value); }
+  getAvailable() { return this._available; }
+  async setAvailable() { this._available = true; this._unavailableReason = null; }
+  async setUnavailable(reason) { this._available = false; this._unavailableReason = reason; }
+  registerCapabilityListener(id, fn) { this._listeners.set(id, fn); }
+}
+
+const originalLoad = Module._load;
+Module._load = function patchedLoad(request, parent, isMain) {
+  if (request === 'homey') {
+    return { Device: FakeHomeyBase, Driver: FakeHomeyBase };
+  }
+  return originalLoad.apply(this, arguments);
+};
+
+const BatteryDevice = require('../drivers/battery/device');
+const BatteryDriver = require('../drivers/battery/driver');
+
+Module._load = originalLoad;
+
+function createMockServer(handler) {
+  return new Promise((resolve) => {
+    const server = http.createServer(handler);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      resolve({ server, baseUrl: `http://127.0.0.1:${port}` });
+    });
+  });
+}
+
+test('BatteryDevice refreshes schedule on mode change and passes fresh reason to trigger', async (t) => {
+  let mode = 'HOLD';
+  let reason = 'Holding battery';
+  let scheduleCalls = 0;
+
+  const { server, baseUrl } = await createMockServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (req.url === '/api/live' || req.url === '/api/status') {
+      res.end(JSON.stringify({
+        dry_run: false,
+        active_mode: mode,
+        ev_charging: false,
+        override_active: false,
+        alarms: { any_active: false },
+        battery: { soc_pct: 55, ac_power_w: mode === 'CHARGE' ? 1200 : 0, voltage_v: 52.1 },
+        savings_today_eur: 1.25,
+      }));
+      return;
+    }
+    if (req.url === '/api/schedule') {
+      scheduleCalls += 1;
+      const now = Date.now();
+      res.end(JSON.stringify({
+        slots: [{
+          start_utc: new Date(now - 60000).toISOString(),
+          end_utc: new Date(now + 600000).toISOString(),
+          mode,
+          reason,
+          price_buy_eur: 0.15,
+          price_sell_eur: 0.08,
+          expected_soc_pct: 60,
+          target_soc_pct: 80,
+        }],
+      }));
+      return;
+    }
+    res.end('{}');
+  });
+  t.after(() => server.close());
+
+  const triggers = [];
+  const device = new BatteryDevice();
+  device._settings = { url: baseUrl, poll_interval: 300, invert_power: false };
+  device.driver = {
+    async triggerOperatingModeChanged(_dev, newMode, prevMode, trigReason) {
+      triggers.push({ newMode, prevMode, trigReason });
+    },
+    async triggerAlarmChanged() {},
+  };
+
+  await device.onInit();
+  await device._activePollPromise;
+  t.after(() => device.onUninit());
+
+  assert.equal(device.getCapabilityValue('venuspilot_mode'), 'HOLD');
+  assert.equal(device.getCapabilityValue('venuspilot_reason'), 'Holding battery');
+  assert.equal(scheduleCalls, 1);
+
+  // Switch mode on VenusPilot within the same 5-min window and same quarter
+  mode = 'CHARGE';
+  reason = 'Charging during cheap solar valley';
+  await device.poll();
+
+  assert.equal(scheduleCalls, 2);
+  assert.equal(device.getCapabilityValue('venuspilot_reason'), 'Charging during cheap solar valley');
+  assert.deepEqual(triggers, [{
+    newMode: 'CHARGE',
+    prevMode: 'HOLD',
+    trigReason: 'Charging during cheap solar valley',
+  }]);
+});
+
+test('BatteryDevice getDashboardSnapshot awaits active poll and _destroyed guard blocks late writes', async (t) => {
+  let releaseLive;
+  const liveGate = new Promise((resolve) => { releaseLive = resolve; });
+
+  const { server, baseUrl } = await createMockServer(async (req, res) => {
+    if (req.url === '/api/live') {
+      await liveGate;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (req.url === '/api/schedule') {
+      res.end(JSON.stringify({ slots: [] }));
+      return;
+    }
+    res.end(JSON.stringify({
+      dry_run: true,
+      active_mode: 'HOLD',
+      alarms: { any_active: false },
+      battery: { soc_pct: 72, ac_power_w: 0 },
+      p1: { power_w: 450 },
+      latest_pv_w: 1200,
+      home_net_load_w: 1650,
+    }));
+  });
+  t.after(() => server.close());
+
+  const device = new BatteryDevice();
+  device._settings = { url: baseUrl, poll_interval: 300, invert_power: false };
+  device.driver = { async triggerOperatingModeChanged() {}, async triggerAlarmChanged() {} };
+
+  await device.onInit();
+  t.after(() => device.onUninit());
+
+  // Call getDashboardSnapshot while initial poll is still in flight
+  const snapPromise = device.getDashboardSnapshot({ maxHours: 12 });
+  releaseLive();
+  const snap = await snapPromise;
+
+  assert.equal(snap.soc_pct, 72);
+  assert.equal(snap.p1_power_w, 450);
+  assert.equal(snap.pv_power_w, 1200);
+  assert.equal(snap.home_net_load_w, 1650);
+
+  // Destroy device and ensure subsequent poll does nothing
+  await device.onUninit();
+  await device.poll({ forceFull: true });
+  assert.equal(device._isPolling, false);
+});
+
+test('BatteryDevice marks unavailable after 3 failures and recovers, with 404 /api/live fallback', async (t) => {
+  let failMode = false;
+  let live404 = true;
+
+  const { server, baseUrl } = await createMockServer((req, res) => {
+    if (failMode) {
+      res.writeHead(500);
+      res.end('Internal error');
+      return;
+    }
+    if (req.url === '/api/live' && live404) {
+      res.writeHead(404);
+      res.end('Not found');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (req.url === '/api/schedule') {
+      res.end(JSON.stringify({ slots: [] }));
+      return;
+    }
+    res.end(JSON.stringify({
+      dry_run: true,
+      active_mode: 'HOLD',
+      alarms: { any_active: false },
+      battery: { soc_pct: 40, ac_power_w: 0 },
+    }));
+  });
+  t.after(() => server.close());
+
+  const device = new BatteryDevice();
+  device._settings = { url: baseUrl, poll_interval: 300, invert_power: false };
+  device.driver = { async triggerOperatingModeChanged() {}, async triggerAlarmChanged() {} };
+
+  await device.onInit();
+  await device._activePollPromise;
+  t.after(() => device.onUninit());
+
+  // 404 on /api/live should fall back cleanly to /api/status
+  assert.equal(device._liveEndpointAvailable, false);
+  assert.equal(device.getCapabilityValue('measure_battery'), 40);
+  assert.equal(device.getAvailable(), true);
+
+  // 2 consecutive failures keep device available; 3rd marks unavailable
+  failMode = true;
+  await device.poll();
+  assert.equal(device.getAvailable(), true);
+  await device.poll();
+  assert.equal(device.getAvailable(), true);
+  await device.poll();
+  assert.equal(device.getAvailable(), false);
+
+  // Next success restores availability
+  failMode = false;
+  await device.poll();
+  assert.equal(device.getAvailable(), true);
+});
+
+test('BatteryDriver._validateConnection validates API key and warns on live mode without key', async (t) => {
+  let dryRun = false;
+
+  const { server, baseUrl } = await createMockServer((req, res) => {
+    if (req.url === '/api/status') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ dry_run: dryRun, active_mode: 'HOLD' }));
+      return;
+    }
+    if (req.url === '/api/logs?limit=1') {
+      if (req.headers['x-api-key'] !== 'good-key') {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ detail: 'Invalid key' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ source: 'all', count: 0, items: [] }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  t.after(() => server.close());
+
+  const driver = new BatteryDriver();
+
+  // Live mode without API key returns warning
+  const noKey = await driver._validateConnection({ url: baseUrl, api_key: '' });
+  assert.match(noKey.warning, /HTTP 503/);
+
+  // Valid API key succeeds with empty warning
+  const ok = await driver._validateConnection({ url: baseUrl, api_key: 'good-key' });
+  assert.equal(ok.warning, '');
+
+  // Wrong API key rejects with clear message
+  await assert.rejects(
+    () => driver._validateConnection({ url: baseUrl, api_key: 'bad-key' }),
+    /API key rejected/i,
+  );
+});

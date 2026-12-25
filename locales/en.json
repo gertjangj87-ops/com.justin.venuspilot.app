@@ -15,5 +15,22 @@
     "success": "Connected! Adding device...",
     "repair_success": "Connection verified! Settings saved.",
     "error_prefix": "Connection failed: "
+  },
+  "widget": {
+    "battery": "Battery",
+    "grid_p1": "Grid P1",
+    "solar_pv": "Solar PV",
+    "home": "Home",
+    "loading": "Loading VenusPilot schedule...",
+    "no_device": "Pair a VenusPilot Battery device first.",
+    "no_slots": "No schedule slots available yet",
+    "waiting": "Waiting for VenusPilot schedule...",
+    "dry_run": "DRY RUN",
+    "ev_active": "EV",
+    "btn_auto": "AUTO",
+    "btn_hold": "HOLD",
+    "btn_charge": "CHARGE",
+    "btn_discharge": "DISCH",
+    "btn_export": "EXPORT"
   }
 }

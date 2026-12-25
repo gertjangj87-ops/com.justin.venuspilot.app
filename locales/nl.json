@@ -15,5 +15,22 @@
     "success": "Verbonden! Apparaat wordt toegevoegd...",
     "repair_success": "Verbinding gecontroleerd! Instellingen opgeslagen.",
     "error_prefix": "Verbinding mislukt: "
+  },
+  "widget": {
+    "battery": "Accu",
+    "grid_p1": "Net P1",
+    "solar_pv": "Zon PV",
+    "home": "Huis",
+    "loading": "VenusPilot-schema laden...",
+    "no_device": "Koppel eerst een VenusPilot Batterij.",
+    "no_slots": "Nog geen planningsblokken beschikbaar",
+    "waiting": "Wachten op VenusPilot-schema...",
+    "dry_run": "PROEF",
+    "ev_active": "EV",
+    "btn_auto": "AUTO",
+    "btn_hold": "WACHT",
+    "btn_charge": "LAAD",
+    "btn_discharge": "ONTLAAD",
+    "btn_export": "EXPORT"
   }
 }
