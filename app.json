@@ -36,9 +36,9 @@
   "flow": {
     "triggers": [
       {
-        "id": "venuspilot_mode_changed",
+        "id": "operating_mode_changed",
         "title": {
-          "en": "VenusPilot mode changed",
+          "en": "VenusPilot operating mode changed",
           "nl": "VenusPilot-modus is gewijzigd"
         },
         "tokens": [
@@ -46,15 +46,196 @@
             "name": "mode",
             "type": "string",
             "title": {
-              "en": "Mode",
-              "nl": "Modus"
+              "en": "New mode",
+              "nl": "Nieuwe modus"
             },
             "example": {
               "en": "CHARGE",
               "nl": "CHARGE"
             }
+          },
+          {
+            "name": "previous_mode",
+            "type": "string",
+            "title": {
+              "en": "Previous mode",
+              "nl": "Vorige modus"
+            },
+            "example": {
+              "en": "HOLD",
+              "nl": "HOLD"
+            }
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "title": {
+              "en": "Reason",
+              "nl": "Reden"
+            },
+            "example": {
+              "en": "Charging during cheap valley for evening peak",
+              "nl": "Laden in goedkoop dal voor avondpiek"
+            }
           }
         ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          }
+        ]
+      },
+      {
+        "id": "venuspilot_alarm_changed",
+        "title": {
+          "en": "VenusPilot alarm state changed",
+          "nl": "VenusPilot-alarmstatus is gewijzigd"
+        },
+        "tokens": [
+          {
+            "name": "alarm_active",
+            "type": "boolean",
+            "title": {
+              "en": "Alarm active",
+              "nl": "Alarm actief"
+            }
+          },
+          {
+            "name": "reason",
+            "type": "string",
+            "title": {
+              "en": "Alarm detail",
+              "nl": "Alarmdetails"
+            },
+            "example": {
+              "en": "Battery unreachable",
+              "nl": "Battery unreachable"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "is_operating_mode",
+        "title": {
+          "en": "Operating mode !{{is|is not}}",
+          "nl": "Actieve modus !{{is|is niet}}"
+        },
+        "titleFormatted": {
+          "en": "Operating mode !{{is|is not}} [[mode]]",
+          "nl": "Actieve modus !{{is|is niet}} [[mode]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          },
+          {
+            "type": "dropdown",
+            "name": "mode",
+            "title": {
+              "en": "Mode",
+              "nl": "Modus"
+            },
+            "values": [
+              {
+                "id": "CHARGE",
+                "label": {
+                  "en": "CHARGE",
+                  "nl": "CHARGE (Laden)"
+                }
+              },
+              {
+                "id": "HOLD",
+                "label": {
+                  "en": "HOLD",
+                  "nl": "HOLD (Wachten)"
+                }
+              },
+              {
+                "id": "DISCHARGE",
+                "label": {
+                  "en": "DISCHARGE",
+                  "nl": "DISCHARGE (Ontladen)"
+                }
+              },
+              {
+                "id": "EXPORT",
+                "label": {
+                  "en": "EXPORT",
+                  "nl": "EXPORT (Terugleveren)"
+                }
+              },
+              {
+                "id": "EV_PAUSE",
+                "label": {
+                  "en": "EV_PAUSE",
+                  "nl": "EV_PAUSE (EV-pauze)"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "is_override_active",
+        "title": {
+          "en": "Manual override !{{is|is not}} active",
+          "nl": "Handmatige override !{{is|is niet}} actief"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          }
+        ]
+      },
+      {
+        "id": "is_ev_charging",
+        "title": {
+          "en": "EV charging !{{is|is not}} active",
+          "nl": "EV-laden !{{is|is niet}} actief"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          }
+        ]
+      },
+      {
+        "id": "are_tomorrow_prices_available",
+        "title": {
+          "en": "Tomorrow's EPEX prices !{{are|are not}} loaded",
+          "nl": "EPEX-prijzen voor morgen !{{zijn|zijn niet}} geladen"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          }
+        ]
+      },
+      {
+        "id": "is_alarm_active",
+        "title": {
+          "en": "System alarm !{{is|is not}} active",
+          "nl": "Systeemalarm !{{is|is niet}} actief"
+        },
         "args": [
           {
             "type": "device",
@@ -129,8 +310,8 @@
           "nl": "Zet handmatige batterijmodus"
         },
         "titleFormatted": {
-          "en": "Set battery mode to [[mode]] for [[duration_minutes]] minutes",
-          "nl": "Zet batterijmodus op [[mode]] voor [[duration_minutes]] minuten"
+          "en": "Set mode [[mode]] for [[duration_minutes]] min (charge [[charge_power_w]] W, export [[discharge_power_w]] W, target [[target_soc_pct]]%, force [[force]])",
+          "nl": "Zet modus [[mode]] voor [[duration_minutes]] min (laden [[charge_power_w]] W, export [[discharge_power_w]] W, doel [[target_soc_pct]]%, forceer [[force]])"
         },
         "args": [
           {
@@ -198,6 +379,79 @@
               "en": "60",
               "nl": "60"
             }
+          },
+          {
+            "type": "number",
+            "name": "charge_power_w",
+            "required": false,
+            "min": 1,
+            "max": 10000,
+            "step": 1,
+            "title": {
+              "en": "Charge power (W, optional for CHARGE)",
+              "nl": "Laadvermogen (W, optioneel voor CHARGE)"
+            },
+            "placeholder": {
+              "en": "Default",
+              "nl": "Standaard"
+            }
+          },
+          {
+            "type": "number",
+            "name": "discharge_power_w",
+            "required": false,
+            "min": 1,
+            "max": 10000,
+            "step": 1,
+            "title": {
+              "en": "Export power (W, optional for EXPORT)",
+              "nl": "Exportvermogen (W, optioneel voor EXPORT)"
+            },
+            "placeholder": {
+              "en": "Default",
+              "nl": "Standaard"
+            }
+          },
+          {
+            "type": "number",
+            "name": "target_soc_pct",
+            "required": false,
+            "min": 10,
+            "max": 100,
+            "step": 1,
+            "title": {
+              "en": "Target SoC (%, optional)",
+              "nl": "Doel-SoC (%, optioneel)"
+            },
+            "placeholder": {
+              "en": "Default",
+              "nl": "Standaard"
+            }
+          },
+          {
+            "type": "dropdown",
+            "name": "force",
+            "required": false,
+            "title": {
+              "en": "Bypass EV fuse guard (HTTP 409)",
+              "nl": "EV-zekeringbeveiliging omzeilen (HTTP 409)"
+            },
+            "values": [
+              {
+                "id": "false",
+                "label": {
+                  "en": "No (safe)",
+                  "nl": "Nee (veilig)"
+                }
+              },
+              {
+                "id": "true",
+                "label": {
+                  "en": "Yes (force)",
+                  "nl": "Ja (forceer)"
+                }
+              }
+            ]
           }
         ]
       },
@@ -256,9 +510,20 @@
         "meter_power.discharged",
         "measure_voltage",
         "venuspilot_mode",
+        "venuspilot_override_mode",
+        "venuspilot_override_active",
+        "venuspilot_ev_charging",
+        "venuspilot_reason",
+        "venuspilot_price_buy",
+        "venuspilot_price_sell",
+        "venuspilot_target_soc",
         "venuspilot_savings_today",
+        "venuspilot_measured_rte",
+        "venuspilot_days_since_balance",
+        "venuspilot_tomorrow_prices",
         "venuspilot_dry_run",
-        "alarm_generic"
+        "alarm_generic",
+        "venuspilot_alarm_detail"
       ],
       "capabilitiesOptions": {
         "meter_power.charged": {
@@ -296,6 +561,11 @@
           "id": "configure"
         }
       ],
+      "repair": [
+        {
+          "id": "configure"
+        }
+      ],
       "id": "battery",
       "settings": [
         {
@@ -312,10 +582,10 @@
                 "en": "VenusPilot URL",
                 "nl": "VenusPilot URL"
               },
-              "value": "http://192.168.1.62:8080",
+              "value": "",
               "hint": {
-                "en": "Local HTTP address of VenusPilot (e.g. http://192.168.1.62:8080).",
-                "nl": "Lokaal HTTP-adres van VenusPilot (bijv. http://192.168.1.62:8080)."
+                "en": "Local HTTP address of VenusPilot (e.g. http://192.168.1.x:8080).",
+                "nl": "Lokaal HTTP-adres van VenusPilot (bijv. http://192.168.1.x:8080)."
               }
             },
             {
@@ -327,23 +597,27 @@
               },
               "value": "",
               "hint": {
-                "en": "Optional secret sent as X-API-Key header on POST requests.",
-                "nl": "Optionele sleutel die als X-API-Key header wordt meegestuurd bij POST-calls."
+                "en": "Optional secret sent as X-API-Key header on POST and authenticated GET requests.",
+                "nl": "Optionele sleutel die als X-API-Key header wordt meegestuurd bij POST-calls en beveiligde GET-calls."
               }
             },
             {
               "id": "poll_interval",
               "type": "number",
               "label": {
-                "en": "Poll interval",
-                "nl": "Poll-interval"
+                "en": "Live poll interval",
+                "nl": "Live poll-interval"
               },
-              "value": 30,
+              "value": 10,
               "min": 5,
               "max": 300,
               "units": {
                 "en": "seconds",
                 "nl": "seconden"
+              },
+              "hint": {
+                "en": "Interval for lightweight /api/live updates. Status & schedule refresh every 60 seconds.",
+                "nl": "Interval voor lichtgewicht /api/live-updates. Status en schema verversen elke 60 seconden."
               }
             },
             {
@@ -365,6 +639,31 @@
     }
   ],
   "capabilities": {
+    "venuspilot_alarm_detail": {
+      "type": "string",
+      "title": {
+        "en": "Alarm Detail",
+        "nl": "Alarmdetails"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "venuspilot_days_since_balance": {
+      "type": "number",
+      "title": {
+        "en": "Days Since Balance",
+        "nl": "Dagen sinds balancering"
+      },
+      "units": {
+        "en": "d",
+        "nl": "d"
+      },
+      "decimals": 1,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
     "venuspilot_dry_run": {
       "type": "boolean",
       "title": {
@@ -376,8 +675,33 @@
       "uiComponent": "sensor",
       "icon": "/assets/capabilities/venuspilot_dry_run.svg"
     },
+    "venuspilot_ev_charging": {
+      "type": "boolean",
+      "title": {
+        "en": "EV Charging",
+        "nl": "EV aan het laden"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "venuspilot_measured_rte": {
+      "type": "number",
+      "title": {
+        "en": "Measured Efficiency (RTE)",
+        "nl": "Gemeten rendement (RTE)"
+      },
+      "units": {
+        "en": "%",
+        "nl": "%"
+      },
+      "decimals": 1,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
     "venuspilot_mode": {
-      "type": "string",
+      "type": "enum",
       "title": {
         "en": "Operating Mode",
         "nl": "Actieve modus"
@@ -385,7 +709,142 @@
       "getable": true,
       "setable": false,
       "uiComponent": "sensor",
-      "icon": "/assets/capabilities/venuspilot_mode.svg"
+      "icon": "/assets/capabilities/venuspilot_mode.svg",
+      "values": [
+        {
+          "id": "CHARGE",
+          "title": {
+            "en": "Charging",
+            "nl": "Laden"
+          }
+        },
+        {
+          "id": "HOLD",
+          "title": {
+            "en": "Hold",
+            "nl": "Wachten"
+          }
+        },
+        {
+          "id": "DISCHARGE",
+          "title": {
+            "en": "Discharging",
+            "nl": "Ontladen"
+          }
+        },
+        {
+          "id": "EXPORT",
+          "title": {
+            "en": "Exporting",
+            "nl": "Terugleveren"
+          }
+        },
+        {
+          "id": "EV_PAUSE",
+          "title": {
+            "en": "EV Pause",
+            "nl": "EV-pauze"
+          }
+        }
+      ]
+    },
+    "venuspilot_override_active": {
+      "type": "boolean",
+      "title": {
+        "en": "Manual Override Active",
+        "nl": "Handmatige override actief"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "venuspilot_override_mode": {
+      "type": "enum",
+      "title": {
+        "en": "Manual Override",
+        "nl": "Handmatige modus"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "picker",
+      "icon": "/assets/capabilities/venuspilot_mode.svg",
+      "values": [
+        {
+          "id": "AUTO",
+          "title": {
+            "en": "Auto (VenusPilot)",
+            "nl": "Auto (VenusPilot)"
+          }
+        },
+        {
+          "id": "HOLD",
+          "title": {
+            "en": "Hold",
+            "nl": "Wachten (Hold)"
+          }
+        },
+        {
+          "id": "CHARGE",
+          "title": {
+            "en": "Charge",
+            "nl": "Laden (Charge)"
+          }
+        },
+        {
+          "id": "DISCHARGE",
+          "title": {
+            "en": "Discharge",
+            "nl": "Ontladen (Discharge)"
+          }
+        },
+        {
+          "id": "EXPORT",
+          "title": {
+            "en": "Export",
+            "nl": "Terugleveren (Export)"
+          }
+        }
+      ]
+    },
+    "venuspilot_price_buy": {
+      "type": "number",
+      "title": {
+        "en": "Import Price",
+        "nl": "Inkoopprijs"
+      },
+      "units": {
+        "en": "€/kWh",
+        "nl": "€/kWh"
+      },
+      "decimals": 3,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "venuspilot_price_sell": {
+      "type": "number",
+      "title": {
+        "en": "Export Price",
+        "nl": "Terugleverprijs"
+      },
+      "units": {
+        "en": "€/kWh",
+        "nl": "€/kWh"
+      },
+      "decimals": 3,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "venuspilot_reason": {
+      "type": "string",
+      "title": {
+        "en": "Plan Reason",
+        "nl": "Planreden"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
     },
     "venuspilot_savings_today": {
       "type": "number",
@@ -402,6 +861,31 @@
       "setable": false,
       "uiComponent": "sensor",
       "icon": "/assets/capabilities/venuspilot_savings_today.svg"
+    },
+    "venuspilot_target_soc": {
+      "type": "number",
+      "title": {
+        "en": "Target SoC",
+        "nl": "Doel-SoC"
+      },
+      "units": {
+        "en": "%",
+        "nl": "%"
+      },
+      "decimals": 0,
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "venuspilot_tomorrow_prices": {
+      "type": "boolean",
+      "title": {
+        "en": "Tomorrow Prices Loaded",
+        "nl": "Prijzen morgen geladen"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
     }
   }
 }

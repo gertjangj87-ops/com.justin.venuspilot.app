@@ -1,0 +1,10 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Manual Override Active",
+    "nl": "Handmatige override actief"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

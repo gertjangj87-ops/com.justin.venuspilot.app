@@ -17,9 +17,20 @@
     "meter_power.discharged",
     "measure_voltage",
     "venuspilot_mode",
+    "venuspilot_override_mode",
+    "venuspilot_override_active",
+    "venuspilot_ev_charging",
+    "venuspilot_reason",
+    "venuspilot_price_buy",
+    "venuspilot_price_sell",
+    "venuspilot_target_soc",
     "venuspilot_savings_today",
+    "venuspilot_measured_rte",
+    "venuspilot_days_since_balance",
+    "venuspilot_tomorrow_prices",
     "venuspilot_dry_run",
-    "alarm_generic"
+    "alarm_generic",
+    "venuspilot_alarm_detail"
   ],
   "capabilitiesOptions": {
     "meter_power.charged": {
@@ -53,6 +64,11 @@
     "xlarge": "{{driverAssetsPath}}/images/xlarge.png"
   },
   "pair": [
+    {
+      "id": "configure"
+    }
+  ],
+  "repair": [
     {
       "id": "configure"
     }

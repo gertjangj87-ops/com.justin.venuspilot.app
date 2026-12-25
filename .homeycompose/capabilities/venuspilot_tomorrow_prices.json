@@ -1,0 +1,10 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Tomorrow Prices Loaded",
+    "nl": "Prijzen morgen geladen"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

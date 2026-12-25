@@ -1,0 +1,15 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Days Since Balance",
+    "nl": "Dagen sinds balancering"
+  },
+  "units": {
+    "en": "d",
+    "nl": "d"
+  },
+  "decimals": 1,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

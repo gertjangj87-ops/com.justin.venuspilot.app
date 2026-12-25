@@ -1,0 +1,48 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Manual Override",
+    "nl": "Handmatige modus"
+  },
+  "getable": true,
+  "setable": true,
+  "uiComponent": "picker",
+  "icon": "/assets/capabilities/venuspilot_mode.svg",
+  "values": [
+    {
+      "id": "AUTO",
+      "title": {
+        "en": "Auto (VenusPilot)",
+        "nl": "Auto (VenusPilot)"
+      }
+    },
+    {
+      "id": "HOLD",
+      "title": {
+        "en": "Hold",
+        "nl": "Wachten (Hold)"
+      }
+    },
+    {
+      "id": "CHARGE",
+      "title": {
+        "en": "Charge",
+        "nl": "Laden (Charge)"
+      }
+    },
+    {
+      "id": "DISCHARGE",
+      "title": {
+        "en": "Discharge",
+        "nl": "Ontladen (Discharge)"
+      }
+    },
+    {
+      "id": "EXPORT",
+      "title": {
+        "en": "Export",
+        "nl": "Terugleveren (Export)"
+      }
+    }
+  ]
+}

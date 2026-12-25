@@ -17,6 +17,10 @@
         background: rgba(14, 165, 233, 0.12);
         color: #0369a1;
       }
+      .vp-status.is-warning {
+        background: rgba(245, 158, 11, 0.15);
+        color: #b45309;
+      }
       .vp-status.is-error {
         background: rgba(239, 68, 68, 0.12);
         color: #b91c1c;
@@ -40,14 +44,14 @@
     </header>
 
     <form class="homey-form" id="vp-pair-form">
-      <div class="homey-form-group">
+      <div class="homey-form-group" id="group-name">
         <label class="homey-form-label" for="vp-name" id="label-name"></label>
         <input class="homey-form-input" id="vp-name" type="text" value="Marstek Venus E 3.0" required />
       </div>
 
       <div class="homey-form-group">
         <label class="homey-form-label" for="vp-url" id="label-url"></label>
-        <input class="homey-form-input" id="vp-url" type="url" value="http://192.168.1.62:8080" required />
+        <input class="homey-form-input" id="vp-url" type="url" placeholder="http://192.168.1.x:8080" required />
       </div>
 
       <div class="homey-form-group">
@@ -57,7 +61,7 @@
 
       <div class="homey-form-group">
         <label class="homey-form-label" for="vp-poll-interval" id="label-poll-interval"></label>
-        <input class="homey-form-input" id="vp-poll-interval" type="number" min="5" max="300" step="1" value="30" required />
+        <input class="homey-form-input" id="vp-poll-interval" type="number" min="5" max="300" step="1" value="10" required />
       </div>
 
       <div class="homey-form-group">
@@ -74,8 +78,9 @@
     </form>
 
     <script type="text/javascript">
-      Homey.setTitle(Homey.__('pair.title'));
+      var isRepair = false;
 
+      Homey.setTitle(Homey.__('pair.title'));
       document.getElementById('pair-title').textContent = Homey.__('pair.title');
       document.getElementById('pair-subtitle').textContent = Homey.__('pair.subtitle');
       document.getElementById('label-name').textContent = Homey.__('pair.name_label');
@@ -94,6 +99,25 @@
         statusEl.className = 'vp-status is-visible is-' + kind;
         statusEl.textContent = message;
       }
+
+      Homey.emit('get_initial_settings', null)
+        .then(function (initial) {
+          if (initial && initial.repair) {
+            isRepair = true;
+            Homey.setTitle(Homey.__('pair.repair_title'));
+            document.getElementById('pair-title').textContent = Homey.__('pair.repair_title');
+            document.getElementById('group-name').style.display = 'none';
+            document.getElementById('vp-name').required = false;
+            document.getElementById('vp-submit').textContent = Homey.__('pair.repair_submit');
+            if (initial.url) document.getElementById('vp-url').value = initial.url;
+            if (initial.api_key) document.getElementById('vp-api-key').value = initial.api_key;
+            if (initial.poll_interval) document.getElementById('vp-poll-interval').value = initial.poll_interval;
+            document.getElementById('vp-invert-power').checked = Boolean(initial.invert_power);
+          }
+        })
+        .catch(function () {
+          // Ignore when pairing handler does not provide initial repair settings.
+        });
 
       form.addEventListener('submit', function (event) {
         event.preventDefault();
@@ -120,12 +144,32 @@
           poll_interval: pollInterval,
           invert_power: invertPower,
         })
-          .then(function (deviceConfig) {
-            setStatus('success', Homey.__('pair.success'));
-            return Homey.createDevice(deviceConfig);
+          .then(function (result) {
+            if (isRepair) {
+              setStatus(
+                result && result.warning ? 'warning' : 'success',
+                result && result.warning
+                  ? Homey.__('pair.repair_success') + ' ' + result.warning
+                  : Homey.__('pair.repair_success'),
+              );
+              setTimeout(function () {
+                Homey.done();
+              }, 600);
+              return null;
+            }
+
+            setStatus(
+              result && result.warning ? 'warning' : 'success',
+              result && result.warning
+                ? Homey.__('pair.success') + ' ' + result.warning
+                : Homey.__('pair.success'),
+            );
+            return Homey.createDevice(result.device);
           })
-          .then(function () {
-            Homey.done();
+          .then(function (created) {
+            if (!isRepair && created !== null) {
+              Homey.done();
+            }
           })
           .catch(function (err) {
             var message = err && err.message ? err.message : String(err);

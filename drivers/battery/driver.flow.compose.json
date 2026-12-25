@@ -1,9 +1,9 @@
 {
   "triggers": [
     {
-      "id": "venuspilot_mode_changed",
+      "id": "operating_mode_changed",
       "title": {
-        "en": "VenusPilot mode changed",
+        "en": "VenusPilot operating mode changed",
         "nl": "VenusPilot-modus is gewijzigd"
       },
       "tokens": [
@@ -11,15 +11,156 @@
           "name": "mode",
           "type": "string",
           "title": {
-            "en": "Mode",
-            "nl": "Modus"
+            "en": "New mode",
+            "nl": "Nieuwe modus"
           },
           "example": {
             "en": "CHARGE",
             "nl": "CHARGE"
           }
+        },
+        {
+          "name": "previous_mode",
+          "type": "string",
+          "title": {
+            "en": "Previous mode",
+            "nl": "Vorige modus"
+          },
+          "example": {
+            "en": "HOLD",
+            "nl": "HOLD"
+          }
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "title": {
+            "en": "Reason",
+            "nl": "Reden"
+          },
+          "example": {
+            "en": "Charging during cheap valley for evening peak",
+            "nl": "Laden in goedkoop dal voor avondpiek"
+          }
         }
       ]
+    },
+    {
+      "id": "venuspilot_alarm_changed",
+      "title": {
+        "en": "VenusPilot alarm state changed",
+        "nl": "VenusPilot-alarmstatus is gewijzigd"
+      },
+      "tokens": [
+        {
+          "name": "alarm_active",
+          "type": "boolean",
+          "title": {
+            "en": "Alarm active",
+            "nl": "Alarm actief"
+          }
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "title": {
+            "en": "Alarm detail",
+            "nl": "Alarmdetails"
+          },
+          "example": {
+            "en": "Battery unreachable",
+            "nl": "Battery unreachable"
+          }
+        }
+      ]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "is_operating_mode",
+      "title": {
+        "en": "Operating mode !{{is|is not}}",
+        "nl": "Actieve modus !{{is|is niet}}"
+      },
+      "titleFormatted": {
+        "en": "Operating mode !{{is|is not}} [[mode]]",
+        "nl": "Actieve modus !{{is|is niet}} [[mode]]"
+      },
+      "args": [
+        {
+          "type": "dropdown",
+          "name": "mode",
+          "title": {
+            "en": "Mode",
+            "nl": "Modus"
+          },
+          "values": [
+            {
+              "id": "CHARGE",
+              "label": {
+                "en": "CHARGE",
+                "nl": "CHARGE (Laden)"
+              }
+            },
+            {
+              "id": "HOLD",
+              "label": {
+                "en": "HOLD",
+                "nl": "HOLD (Wachten)"
+              }
+            },
+            {
+              "id": "DISCHARGE",
+              "label": {
+                "en": "DISCHARGE",
+                "nl": "DISCHARGE (Ontladen)"
+              }
+            },
+            {
+              "id": "EXPORT",
+              "label": {
+                "en": "EXPORT",
+                "nl": "EXPORT (Terugleveren)"
+              }
+            },
+            {
+              "id": "EV_PAUSE",
+              "label": {
+                "en": "EV_PAUSE",
+                "nl": "EV_PAUSE (EV-pauze)"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "is_override_active",
+      "title": {
+        "en": "Manual override !{{is|is not}} active",
+        "nl": "Handmatige override !{{is|is niet}} actief"
+      }
+    },
+    {
+      "id": "is_ev_charging",
+      "title": {
+        "en": "EV charging !{{is|is not}} active",
+        "nl": "EV-laden !{{is|is niet}} actief"
+      }
+    },
+    {
+      "id": "are_tomorrow_prices_available",
+      "title": {
+        "en": "Tomorrow's EPEX prices !{{are|are not}} loaded",
+        "nl": "EPEX-prijzen voor morgen !{{zijn|zijn niet}} geladen"
+      }
+    },
+    {
+      "id": "is_alarm_active",
+      "title": {
+        "en": "System alarm !{{is|is not}} active",
+        "nl": "Systeemalarm !{{is|is niet}} actief"
+      }
     }
   ],
   "actions": [
@@ -82,8 +223,8 @@
         "nl": "Zet handmatige batterijmodus"
       },
       "titleFormatted": {
-        "en": "Set battery mode to [[mode]] for [[duration_minutes]] minutes",
-        "nl": "Zet batterijmodus op [[mode]] voor [[duration_minutes]] minuten"
+        "en": "Set mode [[mode]] for [[duration_minutes]] min (charge [[charge_power_w]] W, export [[discharge_power_w]] W, target [[target_soc_pct]]%, force [[force]])",
+        "nl": "Zet modus [[mode]] voor [[duration_minutes]] min (laden [[charge_power_w]] W, export [[discharge_power_w]] W, doel [[target_soc_pct]]%, forceer [[force]])"
       },
       "args": [
         {
@@ -146,6 +287,79 @@
             "en": "60",
             "nl": "60"
           }
+        },
+        {
+          "type": "number",
+          "name": "charge_power_w",
+          "required": false,
+          "min": 1,
+          "max": 10000,
+          "step": 1,
+          "title": {
+            "en": "Charge power (W, optional for CHARGE)",
+            "nl": "Laadvermogen (W, optioneel voor CHARGE)"
+          },
+          "placeholder": {
+            "en": "Default",
+            "nl": "Standaard"
+          }
+        },
+        {
+          "type": "number",
+          "name": "discharge_power_w",
+          "required": false,
+          "min": 1,
+          "max": 10000,
+          "step": 1,
+          "title": {
+            "en": "Export power (W, optional for EXPORT)",
+            "nl": "Exportvermogen (W, optioneel voor EXPORT)"
+          },
+          "placeholder": {
+            "en": "Default",
+            "nl": "Standaard"
+          }
+        },
+        {
+          "type": "number",
+          "name": "target_soc_pct",
+          "required": false,
+          "min": 10,
+          "max": 100,
+          "step": 1,
+          "title": {
+            "en": "Target SoC (%, optional)",
+            "nl": "Doel-SoC (%, optioneel)"
+          },
+          "placeholder": {
+            "en": "Default",
+            "nl": "Standaard"
+          }
+        },
+        {
+          "type": "dropdown",
+          "name": "force",
+          "required": false,
+          "title": {
+            "en": "Bypass EV fuse guard (HTTP 409)",
+            "nl": "EV-zekeringbeveiliging omzeilen (HTTP 409)"
+          },
+          "values": [
+            {
+              "id": "false",
+              "label": {
+                "en": "No (safe)",
+                "nl": "Nee (veilig)"
+              }
+            },
+            {
+              "id": "true",
+              "label": {
+                "en": "Yes (force)",
+                "nl": "Ja (forceer)"
+              }
+            }
+          ]
         }
       ]
     },
