@@ -1,0 +1,28 @@
+{
+  "name": {
+    "en": "VenusPilot Live",
+    "nl": "VenusPilot Actueel"
+  },
+  "height": 290,
+  "settings": [
+    {
+      "id": "show_controls",
+      "type": "checkbox",
+      "title": {
+        "en": "Show quick mode controls",
+        "nl": "Toon snelle modusknoppen"
+      },
+      "value": true
+    }
+  ],
+  "api": {
+    "getLive": {
+      "method": "GET",
+      "path": "/live"
+    },
+    "setOverride": {
+      "method": "POST",
+      "path": "/override"
+    }
+  }
+}

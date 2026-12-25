@@ -12,6 +12,8 @@ const {
   deriveChargingState,
   extractAlarmState,
   extractAlarmDetail,
+  extractActiveScheduleSlot,
+  resolveEffectiveReason,
   mapTelemetryToCapabilities,
   mapStatusToCapabilities,
   mapScheduleToCapabilities,
@@ -337,15 +339,74 @@ test('repo hygiene, pair HTML safety, and Flow trigger non-collision', () => {
     'utf8',
   );
   assert.equal(widgetHtml.includes('innerHTML'), false);
+
+  const liveWidgetHtml = fs.readFileSync(
+    path.join(__dirname, '..', 'widgets', 'live', 'public', 'index.html'),
+    'utf8',
+  );
+  assert.equal(liveWidgetHtml.includes('innerHTML'), false);
 });
 
-test('widget api getOverview and setOverride proxy through battery device', async () => {
-  const widgetApi = require('../widgets/schedule/api');
+test('postPvPower clamps negative standby Watts to 0 and rejects unknown enum modes in telemetry', async (t) => {
+  const bodies = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      bodies.push(body ? JSON.parse(body) : null);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"ok":true}');
+    });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  await postPvPower(baseUrl, 'k', -4.5);
+  await postPvPower(baseUrl, 'k', 250000);
+  assert.deepEqual(bodies, [{ power_w: 0 }, { power_w: 100000 }]);
+
+  // Unknown future mode should be ignored instead of breaking Homey enum capability
+  const mappedUnknown = mapTelemetryToCapabilities({ active_mode: 'FUTURE_MODE' });
+  assert.equal('venuspilot_mode' in mappedUnknown, false);
+
+  // Expired schedule slots return null instead of stale prices
+  const expired = extractActiveScheduleSlot({
+    slots: [{
+      start_utc: '2020-01-01T00:00:00Z',
+      end_utc: '2020-01-01T00:15:00Z',
+      reason: 'Ancient slot',
+    }],
+  });
+  assert.equal(expired, null);
+
+  // Effective reason reflects manual override & EV_PAUSE
+  assert.match(
+    resolveEffectiveReason({
+      activeMode: 'CHARGE',
+      overrideActive: true,
+      override: { mode: 'CHARGE', until_utc: '2026-12-25T23:45:00Z' },
+      slotReason: 'Holding for evening peak',
+      timezone: 'UTC',
+    }),
+    /Manual override: CHARGE \(until 23:45\)/,
+  );
+  assert.match(
+    resolveEffectiveReason({ activeMode: 'EV_PAUSE', evCharging: true, slotReason: 'Holding' }),
+    /EV charging active/i,
+  );
+});
+
+test('both Live and Forecast widget APIs proxy cleanly through the battery device', async () => {
+  const liveApi = require('../widgets/live/api');
+  const forecastApi = require('../widgets/schedule/api');
 
   let lastOverride = null;
   const fakeDevice = {
+    getAvailable: () => true,
     async getDashboardSnapshot({ maxHours }) {
-      return { active_mode: 'HOLD', maxHours, slots: [] };
+      return { active_mode: 'HOLD', maxHours, slots: [{ mode: 'HOLD' }] };
     },
     async setBatteryOverride(mode, opts) {
       lastOverride = { mode, opts };
@@ -360,15 +421,19 @@ test('widget api getOverview and setOverride proxy through battery device', asyn
     },
   };
 
-  const overview = await widgetApi.getOverview({ homey: fakeHomey, query: { hours: '36' } });
-  assert.equal(overview.configured, true);
-  assert.equal(overview.maxHours, 36);
+  const live = await liveApi.getLive({ homey: fakeHomey });
+  assert.equal(live.configured, true);
+  assert.equal('slots' in live, false);
 
-  const afterOverride = await widgetApi.setOverride({
+  const afterOverride = await liveApi.setOverride({
     homey: fakeHomey,
-    body: { mode: 'charge', duration_minutes: 90, hours: 12 },
+    body: { mode: 'charge', duration_minutes: 90 },
   });
   assert.deepEqual(lastOverride, { mode: 'CHARGE', opts: { durationMinutes: 90 } });
   assert.equal(afterOverride.configured, true);
-  assert.equal(afterOverride.maxHours, 12);
+
+  const forecast = await forecastApi.getForecast({ homey: fakeHomey, query: { hours: '36' } });
+  assert.equal(forecast.configured, true);
+  assert.equal(forecast.maxHours, 36);
+  assert.equal(forecast.slots.length, 1);
 });

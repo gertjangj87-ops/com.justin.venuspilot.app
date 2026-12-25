@@ -4,6 +4,15 @@
     "en": "EV Charging",
     "nl": "EV aan het laden"
   },
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "EV charging started",
+    "nl": "EV-laden gestart"
+  },
+  "insightsTitleFalse": {
+    "en": "EV charging stopped",
+    "nl": "EV-laden gestopt"
+  },
   "getable": true,
   "setable": false,
   "uiComponent": "sensor"

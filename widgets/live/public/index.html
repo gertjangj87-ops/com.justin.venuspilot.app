@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      :root {
+        --vp-surface: rgba(127, 127, 127, 0.09);
+        --vp-border: var(--homey-line-color, rgba(127, 127, 127, 0.2));
+        --vp-text: var(--homey-text-color, #111827);
+        --vp-muted: var(--homey-text-color-light, #6b7280);
+        --vp-charge: #0ea5e9;
+        --vp-discharge: #10b981;
+        --vp-export: #f59e0b;
+        --vp-ev: #8b5cf6;
+        --vp-hold: #64748b;
+        --vp-danger: #ef4444;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100%;
+        background: transparent;
+        color: var(--vp-text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        overflow: hidden;
+      }
+
+      .vp-root {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 14px 16px;
+        height: 290px;
+      }
+
+      .vp-root.no-controls {
+        height: 244px;
+      }
+
+      .vp-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .vp-top-left {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        min-width: 0;
+      }
+
+      .vp-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #ffffff;
+        background: var(--vp-hold);
+      }
+
+      .vp-badge.mode-CHARGE { background: var(--vp-charge); }
+      .vp-badge.mode-DISCHARGE { background: var(--vp-discharge); }
+      .vp-badge.mode-EXPORT { background: var(--vp-export); }
+      .vp-badge.mode-EV_PAUSE { background: var(--vp-ev); }
+      .vp-badge.mode-HOLD { background: var(--vp-hold); }
+
+      .vp-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 7px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 700;
+        background: var(--vp-surface);
+        color: var(--vp-muted);
+      }
+
+      .vp-pill.is-ev {
+        background: rgba(139, 92, 246, 0.16);
+        color: var(--vp-ev);
+      }
+
+      .vp-pill.is-alarm {
+        background: rgba(239, 68, 68, 0.16);
+        color: var(--vp-danger);
+      }
+
+      .vp-soc-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .vp-savings {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--vp-discharge);
+      }
+
+      .vp-soc {
+        font-size: 24px;
+        font-weight: 800;
+        line-height: 1;
+      }
+
+      .vp-soc-bar {
+        width: 100%;
+        height: 7px;
+        border-radius: 999px;
+        background: var(--vp-surface);
+        overflow: hidden;
+      }
+
+      .vp-soc-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: var(--vp-charge);
+        transition: width 0.3s ease;
+      }
+
+      .vp-soc-fill.mode-DISCHARGE { background: var(--vp-discharge); }
+      .vp-soc-fill.mode-EXPORT { background: var(--vp-export); }
+      .vp-soc-fill.mode-EV_PAUSE { background: var(--vp-ev); }
+      .vp-soc-fill.mode-HOLD { background: var(--vp-hold); }
+
+      .vp-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+
+      .vp-card {
+        background: var(--vp-surface);
+        border-radius: 10px;
+        padding: 9px 11px;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .vp-card-left {
+        min-width: 0;
+      }
+
+      .vp-card-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--vp-muted);
+      }
+
+      .vp-card-sub {
+        font-size: 10px;
+        color: var(--vp-muted);
+        margin-top: 1px;
+      }
+
+      .vp-card-val {
+        font-size: 16px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      .vp-card-val.is-charge { color: var(--vp-charge); }
+      .vp-card-val.is-discharge { color: var(--vp-discharge); }
+      .vp-card-val.is-export { color: var(--vp-export); }
+
+      .vp-info {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 11.5px;
+      }
+
+      .vp-reason {
+        color: var(--vp-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+
+      .vp-price {
+        flex-shrink: 0;
+        font-weight: 700;
+        color: var(--vp-text);
+      }
+
+      .vp-controls {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+      }
+
+      .vp-controls.is-hidden {
+        display: none;
+      }
+
+      .vp-btn {
+        border: 1px solid var(--vp-border);
+        background: var(--vp-surface);
+        color: var(--vp-text);
+        border-radius: 8px;
+        padding: 8px 2px;
+        font-size: 10.5px;
+        font-weight: 700;
+        cursor: pointer;
+        text-align: center;
+      }
+
+      .vp-btn.is-active {
+        background: var(--vp-charge);
+        border-color: var(--vp-charge);
+        color: #ffffff;
+      }
+
+      .vp-btn:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+    </style>
+  </head>
+  <body class="homey-widget">
+    <div class="vp-root" id="vp-root">
+      <div>
+        <div class="vp-top">
+          <div class="vp-top-left">
+            <span class="vp-badge mode-HOLD" id="vp-mode">Hold</span>
+            <span class="vp-pill" id="vp-dry-run" style="display:none;">DRY RUN</span>
+            <span class="vp-pill is-ev" id="vp-ev" style="display:none;">EV</span>
+            <span class="vp-pill is-alarm" id="vp-alarm" style="display:none;">ALARM</span>
+          </div>
+          <div class="vp-soc-wrap">
+            <span class="vp-savings" id="vp-savings">€0.00</span>
+            <span class="vp-soc" id="vp-soc">--%</span>
+          </div>
+        </div>
+        <div class="vp-soc-bar" style="margin-top:8px;">
+          <div class="vp-soc-fill" id="vp-soc-fill"></div>
+        </div>
+      </div>
+
+      <div class="vp-grid">
+        <div class="vp-card">
+          <div class="vp-card-left">
+            <div class="vp-card-label" id="lbl-bat">Battery</div>
+            <div class="vp-card-sub" id="sub-bat">--</div>
+          </div>
+          <div class="vp-card-val" id="val-bat">-- W</div>
+        </div>
+        <div class="vp-card">
+          <div class="vp-card-left">
+            <div class="vp-card-label" id="lbl-p1">Grid P1</div>
+            <div class="vp-card-sub" id="sub-p1">--</div>
+          </div>
+          <div class="vp-card-val" id="val-p1">-- W</div>
+        </div>
+        <div class="vp-card">
+          <div class="vp-card-left">
+            <div class="vp-card-label" id="lbl-pv">Solar PV</div>
+            <div class="vp-card-sub" id="sub-pv">Solar</div>
+          </div>
+          <div class="vp-card-val" id="val-pv">-- W</div>
+        </div>
+        <div class="vp-card">
+          <div class="vp-card-left">
+            <div class="vp-card-label" id="lbl-home">Home</div>
+            <div class="vp-card-sub" id="sub-home">Usage</div>
+          </div>
+          <div class="vp-card-val" id="val-home">-- W</div>
+        </div>
+      </div>
+
+      <div class="vp-info">
+        <div class="vp-reason" id="vp-reason">Loading VenusPilot...</div>
+        <div class="vp-price" id="vp-price"></div>
+      </div>
+
+      <div class="vp-controls" id="vp-controls">
+        <button class="vp-btn" type="button" data-mode="AUTO" id="btn-auto">AUTO</button>
+        <button class="vp-btn" type="button" data-mode="HOLD" id="btn-hold">HOLD</button>
+        <button class="vp-btn" type="button" data-mode="CHARGE" id="btn-charge">CHARGE</button>
+        <button class="vp-btn" type="button" data-mode="DISCHARGE" id="btn-discharge">DISCH</button>
+        <button class="vp-btn" type="button" data-mode="EXPORT" id="btn-export">EXPORT</button>
+      </div>
+    </div>
+
+    <script type="text/javascript">
+      function tr(Homey, key, fallback) {
+        try {
+          var val = Homey && typeof Homey.__ === 'function' ? Homey.__(key) : null;
+          if (val && val !== key) return val;
+        } catch (e) {
+          // fallback
+        }
+        return fallback;
+      }
+
+      function fmtWatts(val, signed) {
+        if (typeof val !== 'number' || !isFinite(val)) return '-- W';
+        var r = Math.round(val);
+        if (signed && r > 0) return '+' + r + ' W';
+        return r + ' W';
+      }
+
+      function fmtEur(val, digits) {
+        if (typeof val !== 'number' || !isFinite(val)) return '--';
+        return '€' + val.toFixed(digits);
+      }
+
+      function onHomeyReady(Homey) {
+        var settings = Homey.getSettings() || {};
+        var showControls = settings.show_controls !== false;
+        var rootEl = document.getElementById('vp-root');
+        var controlsEl = document.getElementById('vp-controls');
+        var widgetHeight = showControls ? 290 : 244;
+
+        if (!showControls) {
+          rootEl.classList.add('no-controls');
+          controlsEl.classList.add('is-hidden');
+        }
+
+        document.getElementById('lbl-bat').textContent = tr(Homey, 'widget.battery', 'Battery');
+        document.getElementById('lbl-p1').textContent = tr(Homey, 'widget.grid_p1', 'Grid P1');
+        document.getElementById('lbl-pv').textContent = tr(Homey, 'widget.solar_pv', 'Solar PV');
+        document.getElementById('lbl-home').textContent = tr(Homey, 'widget.home', 'Home');
+        document.getElementById('sub-pv').textContent = tr(Homey, 'widget.generating', 'Solar');
+        document.getElementById('sub-home').textContent = tr(Homey, 'widget.consuming', 'Usage');
+        document.getElementById('vp-dry-run').textContent = tr(Homey, 'widget.dry_run', 'DRY RUN');
+        document.getElementById('vp-ev').textContent = tr(Homey, 'widget.ev_active', 'EV');
+        document.getElementById('vp-reason').textContent = tr(Homey, 'widget.loading', 'Loading VenusPilot...');
+        document.getElementById('btn-auto').textContent = tr(Homey, 'widget.btn_auto', 'AUTO');
+        document.getElementById('btn-hold').textContent = tr(Homey, 'widget.btn_hold', 'HOLD');
+        document.getElementById('btn-charge').textContent = tr(Homey, 'widget.btn_charge', 'CHARGE');
+        document.getElementById('btn-discharge').textContent = tr(Homey, 'widget.btn_discharge', 'DISCH');
+        document.getElementById('btn-export').textContent = tr(Homey, 'widget.btn_export', 'EXPORT');
+
+        function applySnapshot(data) {
+          if (!data || !data.configured) {
+            document.getElementById('vp-reason').textContent = tr(Homey, 'widget.no_device', 'Pair a VenusPilot Battery device first.');
+            return;
+          }
+
+          var mode = data.active_mode || 'HOLD';
+          var modeEl = document.getElementById('vp-mode');
+          modeEl.textContent = tr(Homey, 'widget.mode_' + mode, mode);
+          modeEl.className = 'vp-badge mode-' + mode;
+
+          document.getElementById('vp-dry-run').style.display = data.dry_run ? 'inline-flex' : 'none';
+          document.getElementById('vp-ev').style.display = data.ev_charging ? 'inline-flex' : 'none';
+
+          var alarmEl = document.getElementById('vp-alarm');
+          if (data.alarm_active) {
+            alarmEl.style.display = 'inline-flex';
+            alarmEl.textContent = data.alarm_detail || 'ALARM';
+          } else {
+            alarmEl.style.display = 'none';
+          }
+
+          var hasSoc = typeof data.soc_pct === 'number' && isFinite(data.soc_pct);
+          document.getElementById('vp-soc').textContent = hasSoc ? Math.round(data.soc_pct) + '%' : '--%';
+          var fillEl = document.getElementById('vp-soc-fill');
+          fillEl.style.width = hasSoc ? Math.max(0, Math.min(100, data.soc_pct)) + '%' : '0%';
+          fillEl.className = 'vp-soc-fill mode-' + mode;
+
+          document.getElementById('vp-savings').textContent = fmtEur(data.savings_today_eur, 2);
+
+          // Battery power card
+          var batVal = document.getElementById('val-bat');
+          var batSub = document.getElementById('sub-bat');
+          batVal.textContent = fmtWatts(data.battery_power_w, true);
+          batVal.className = 'vp-card-val';
+          if (data.charging_state === 'charging') {
+            batSub.textContent = tr(Homey, 'widget.charging', 'Charging');
+            batVal.classList.add('is-charge');
+          } else if (data.charging_state === 'discharging') {
+            batSub.textContent = tr(Homey, 'widget.discharging', 'Discharging');
+            batVal.classList.add('is-discharge');
+          } else {
+            batSub.textContent = tr(Homey, 'widget.idle', 'Idle');
+          }
+
+          // Grid P1 card
+          var p1Val = document.getElementById('val-p1');
+          var p1Sub = document.getElementById('sub-p1');
+          p1Val.textContent = fmtWatts(data.p1_power_w, true);
+          p1Val.className = 'vp-card-val';
+          if (typeof data.p1_power_w === 'number' && isFinite(data.p1_power_w)) {
+            if (data.p1_power_w < -25) {
+              p1Sub.textContent = tr(Homey, 'widget.exporting', 'Export');
+              p1Val.classList.add('is-export');
+            } else if (data.p1_power_w > 25) {
+              p1Sub.textContent = tr(Homey, 'widget.importing', 'Import');
+            } else {
+              p1Sub.textContent = tr(Homey, 'widget.idle', 'Idle');
+            }
+          } else {
+            p1Sub.textContent = '--';
+          }
+
+          // Solar & Home cards
+          document.getElementById('val-pv').textContent = fmtWatts(data.pv_power_w, false);
+          document.getElementById('val-home').textContent = fmtWatts(data.home_net_load_w, false);
+
+          // Reason & current tariff
+          document.getElementById('vp-reason').textContent = data.reason || tr(Homey, 'widget.waiting', 'Waiting for VenusPilot schedule...');
+          var priceEl = document.getElementById('vp-price');
+          if (typeof data.price_buy_eur === 'number' && isFinite(data.price_buy_eur)) {
+            priceEl.textContent = fmtEur(data.price_buy_eur, 3) + '/kWh';
+          } else {
+            priceEl.textContent = '';
+          }
+
+          var activeOverride = data.override_active ? data.override_mode : 'AUTO';
+          controlsEl.querySelectorAll('.vp-btn').forEach(function (btn) {
+            btn.classList.toggle('is-active', btn.getAttribute('data-mode') === activeOverride);
+          });
+        }
+
+        function refresh() {
+          Homey.api('GET', '/live')
+            .then(applySnapshot)
+            .catch(function (err) {
+              document.getElementById('vp-reason').textContent = 'Error: ' + (err && err.message ? err.message : String(err));
+            });
+        }
+
+        controlsEl.querySelectorAll('.vp-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var targetMode = btn.getAttribute('data-mode');
+            var buttons = controlsEl.querySelectorAll('.vp-btn');
+            buttons.forEach(function (b) { b.disabled = true; });
+
+            Homey.api('POST', '/override', { mode: targetMode, duration_minutes: 60 })
+              .then(applySnapshot)
+              .catch(function (err) {
+                document.getElementById('vp-reason').textContent = (err && err.message ? err.message : String(err));
+              })
+              .finally(function () {
+                buttons.forEach(function (b) { b.disabled = false; });
+              });
+          });
+        });
+
+        Homey.ready({ height: widgetHeight });
+        refresh();
+        setInterval(refresh, 10000);
+      }
+    </script>
+  </body>
+</html>
