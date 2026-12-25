@@ -292,3 +292,69 @@ test('BatteryDriver._validateConnection validates API key and warns on live mode
     /API key rejected/i,
   );
 });
+
+test('BatteryDevice setBatteryOverride awaits fresh poll and onSettings rejects bad API key', async (t) => {
+  let overrideActive = false;
+  let activeMode = 'HOLD';
+
+  const { server, baseUrl } = await createMockServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      if (req.url === '/api/override' && req.method === 'POST') {
+        const parsed = JSON.parse(body);
+        overrideActive = parsed.mode !== 'AUTO';
+        activeMode = parsed.mode === 'AUTO' ? 'HOLD' : parsed.mode;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ active_mode: activeMode, override: overrideActive ? { mode: activeMode, until_utc: '2026-12-25T23:55:00Z' } : null }));
+        return;
+      }
+      if (req.url === '/api/logs?limit=1') {
+        if (req.headers['x-api-key'] !== 'good-key') {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ detail: 'Invalid or missing X-API-Key header' }));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ source: 'all', count: 0, items: [] }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (req.url === '/api/schedule') {
+        res.end(JSON.stringify({ slots: [] }));
+        return;
+      }
+      res.end(JSON.stringify({
+        dry_run: true,
+        active_mode: activeMode,
+        override_active: overrideActive,
+        override: overrideActive ? { mode: activeMode, until_utc: '2026-12-25T23:55:00Z' } : null,
+        alarms: { any_active: false },
+        battery: { soc_pct: 60, ac_power_w: overrideActive ? 1200 : 0 },
+      }));
+    });
+  });
+  t.after(() => server.close());
+
+  const device = new BatteryDevice();
+  device._settings = { url: baseUrl, api_key: 'good-key', poll_interval: 300, invert_power: false };
+  device.driver = { async triggerOperatingModeChanged() {}, async triggerAlarmChanged() {} };
+
+  await device.onInit();
+  await device._activePollPromise;
+  t.after(() => device.onUninit());
+
+  await device.setBatteryOverride('CHARGE', { durationMinutes: 60 });
+  const snap = await device.getDashboardSnapshot({ maxHours: 12 });
+  assert.equal(snap.active_mode, 'CHARGE');
+  assert.equal(snap.override_active, true);
+  assert.match(snap.reason, /Manual override: CHARGE/);
+
+  await assert.rejects(
+    () => device.onSettings({
+      newSettings: { url: baseUrl, api_key: 'wrong-key', poll_interval: 300, invert_power: false },
+      changedKeys: ['api_key'],
+    }),
+    /API key rejected/i,
+  );
+});

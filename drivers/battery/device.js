@@ -17,12 +17,15 @@ const {
   postEvStatus,
   postOverride,
   postPvPower,
+  resolveEffectiveReason,
+  verifyApiKey,
 } = require('../../lib/venuspilot-api');
 
 const MAX_CONSECUTIVE_FAILURES = 3;
 const STATUS_POLL_INTERVAL_MS = 60 * 1000;
 const SCHEDULE_POLL_INTERVAL_MS = 5 * 60 * 1000;
 const QUARTER_HOUR_MS = 15 * 60 * 1000;
+const PLANNER_QUARTER_OFFSET_MS = 7 * 1000;
 
 const REQUIRED_CAPABILITIES = [
   'measure_battery',
@@ -57,6 +60,7 @@ class BatteryDevice extends Homey.Device {
     this._activePollPromise = null;
     this._pendingPoll = false;
     this._pendingFullPoll = false;
+    this._pendingPollDeferred = null;
     this._destroyed = false;
     this._consecutiveFailures = 0;
     this._lastStatusPollAt = 0;
@@ -120,7 +124,11 @@ class BatteryDevice extends Homey.Device {
     if (this._destroyed) return;
     if (!this.hasCapability(capabilityId)) return;
     if (this.getCapabilityValue(capabilityId) === value) return;
-    await this.setCapabilityValue(capabilityId, value);
+    try {
+      await this.setCapabilityValue(capabilityId, value);
+    } catch (err) {
+      this.error(`Failed to update capability ${capabilityId}:`, err.message);
+    }
   }
 
   async _applyUpdates(updates) {
@@ -137,8 +145,8 @@ class BatteryDevice extends Homey.Device {
       this._latestSchedule = schedule;
       const now = Date.now();
       this._lastSchedulePollAt = now;
-      this._lastScheduleQuarter = Math.floor(now / QUARTER_HOUR_MS);
-      Object.assign(combinedUpdates, mapScheduleToCapabilities(schedule));
+      this._lastScheduleQuarter = Math.floor((now - PLANNER_QUARTER_OFFSET_MS) / QUARTER_HOUR_MS);
+      Object.assign(combinedUpdates, mapScheduleToCapabilities(schedule, now));
     } catch (err) {
       if (err?.statusCode === 404) {
         this._scheduleEndpointAvailable = false;
@@ -156,19 +164,26 @@ class BatteryDevice extends Homey.Device {
       if (forceFull) {
         this._pendingFullPoll = true;
       }
-      return;
+      if (!this._pendingPollDeferred) {
+        let resolve;
+        const promise = new Promise((res) => {
+          resolve = res;
+        });
+        this._pendingPollDeferred = { promise, resolve };
+      }
+      return this._pendingPollDeferred.promise;
     }
 
     this._isPolling = true;
     const pollPromise = this._executePoll({ forceFull });
     this._activePollPromise = pollPromise;
-    await pollPromise;
+    return pollPromise;
   }
 
   async _executePoll({ forceFull = false } = {}) {
     const now = Date.now();
-    const currentQuarter = Math.floor(now / QUARTER_HOUR_MS);
-    const quarterChanged = currentQuarter !== this._lastScheduleQuarter;
+    const currentPlannerQuarter = Math.floor((now - PLANNER_QUARTER_OFFSET_MS) / QUARTER_HOUR_MS);
+    const quarterChanged = currentPlannerQuarter !== this._lastScheduleQuarter;
     const shouldPollStatus = forceFull || (now - this._lastStatusPollAt >= STATUS_POLL_INTERVAL_MS);
     let schedulePolled = false;
     const shouldPollSchedule = forceFull
@@ -190,7 +205,7 @@ class BatteryDevice extends Homey.Device {
         } catch (err) {
           if (err?.statusCode === 404) {
             this._liveEndpointAvailable = false;
-          } else if (!shouldPollStatus) {
+          } else {
             throw err;
           }
         }
@@ -210,6 +225,23 @@ class BatteryDevice extends Homey.Device {
       if ((shouldPollSchedule || modeChanged) && !schedulePolled) {
         schedulePolled = true;
         await this._fetchScheduleInto(settings, combinedUpdates);
+      } else if (this._latestSchedule) {
+        // Keep active slot price/target/reason aligned in-memory on quarter rollover
+        Object.assign(combinedUpdates, mapScheduleToCapabilities(this._latestSchedule, Date.now()));
+      }
+
+      // Override reason when manual override or EV_PAUSE supersedes the LP schedule slot
+      const latestTelemetry = this._latestLive || this._latestStatus || {};
+      const effectiveReason = resolveEffectiveReason({
+        activeMode: combinedUpdates.venuspilot_mode || latestTelemetry.active_mode,
+        overrideActive: Boolean(combinedUpdates.venuspilot_override_active),
+        override: latestTelemetry.override || this._latestStatus?.override || null,
+        evCharging: Boolean(combinedUpdates.venuspilot_ev_charging),
+        slotReason: combinedUpdates.venuspilot_reason || '',
+        timezone: latestTelemetry.timezone || this._latestStatus?.timezone || 'Europe/Amsterdam',
+      });
+      if (effectiveReason) {
+        combinedUpdates.venuspilot_reason = effectiveReason;
       }
 
       if (this._destroyed) return;
@@ -258,14 +290,20 @@ class BatteryDevice extends Homey.Device {
     } finally {
       this._isPolling = false;
       this._activePollPromise = null;
+      const deferred = this._pendingPollDeferred;
       if (this._pendingPoll && !this._destroyed) {
         const nextForceFull = this._pendingFullPoll;
         this._pendingPoll = false;
         this._pendingFullPoll = false;
-        this.poll({ forceFull: nextForceFull }).catch((err) => this.error('Queued poll failed:', err.message));
+        this._pendingPollDeferred = null;
+        this.poll({ forceFull: nextForceFull })
+          .catch((err) => this.error('Queued poll failed:', err.message))
+          .finally(() => deferred?.resolve());
       } else {
         this._pendingPoll = false;
         this._pendingFullPoll = false;
+        this._pendingPollDeferred = null;
+        deferred?.resolve();
       }
     }
   }
@@ -282,17 +320,17 @@ class BatteryDevice extends Homey.Device {
     const live = this._latestLive || {};
     const status = this._latestStatus || {};
     const schedule = this._latestSchedule || {};
-    const activeSlot = extractActiveScheduleSlot(schedule);
+    const nowMs = Date.now();
+    const activeSlot = extractActiveScheduleSlot(schedule, nowMs);
     const allSlots = Array.isArray(schedule.slots) ? schedule.slots : [];
 
-    const nowMs = Date.now();
     const clampedHours = Math.min(36, Math.max(6, Number(maxHours) || 24));
     const maxSlots = clampedHours * 4;
     const futureOrCurrent = allSlots.filter((slot) => {
       const endMs = Date.parse(slot?.end_utc);
       return !Number.isFinite(endMs) || endMs > nowMs;
     });
-    const visibleSlots = (futureOrCurrent.length > 0 ? futureOrCurrent : allSlots)
+    const visibleSlots = futureOrCurrent
       .slice(0, maxSlots)
       .map((slot) => ({
         start_utc: slot.start_utc,
@@ -307,21 +345,37 @@ class BatteryDevice extends Homey.Device {
 
     const sourceForAlarms = live.alarms ? live : status;
     const p1 = live.p1 || status.p1 || null;
+    const timezone = live.timezone || status.timezone || schedule.timezone || 'Europe/Amsterdam';
+    const activeMode = this.getCapabilityValue('venuspilot_mode') || live.active_mode || status.active_mode || 'HOLD';
+    const overrideActive = Boolean(this.getCapabilityValue('venuspilot_override_active'));
+    const override = live.override || status.override || null;
+    const evCharging = Boolean(this.getCapabilityValue('venuspilot_ev_charging'));
+
+    const reason = resolveEffectiveReason({
+      activeMode,
+      overrideActive,
+      override,
+      evCharging,
+      slotReason: activeSlot?.reason || this.getCapabilityValue('venuspilot_reason') || '',
+      timezone,
+    });
 
     return {
       deviceName: this.getName(),
       available: this.getAvailable(),
       timestamp_utc: live.timestamp_utc || new Date().toISOString(),
-      timezone: live.timezone || status.timezone || schedule.timezone || 'Europe/Amsterdam',
+      timezone,
       dry_run: Boolean(live.dry_run ?? status.dry_run ?? this.getCapabilityValue('venuspilot_dry_run')),
-      active_mode: this.getCapabilityValue('venuspilot_mode') || live.active_mode || status.active_mode || 'HOLD',
-      override_active: Boolean(this.getCapabilityValue('venuspilot_override_active')),
+      active_mode: activeMode,
+      charging_state: this.getCapabilityValue('battery_charging_state') || 'idle',
+      override_active: overrideActive,
       override_mode: this.getCapabilityValue('venuspilot_override_mode') || 'AUTO',
-      override_until_utc: live.override?.until_utc || status.override?.until_utc || null,
-      ev_charging: Boolean(this.getCapabilityValue('venuspilot_ev_charging')),
+      override_until_utc: override?.until_utc || null,
+      ev_charging: evCharging,
       alarm_active: extractAlarmState(sourceForAlarms),
       alarm_detail: extractAlarmDetail(sourceForAlarms),
       soc_pct: this.getCapabilityValue('measure_battery'),
+      target_soc_pct: activeSlot?.target_soc_pct ?? this.getCapabilityValue('venuspilot_target_soc'),
       battery_power_w: this.getCapabilityValue('measure_power'),
       p1_power_w: isFiniteNumber(p1?.power_w) ? p1.power_w : null,
       pv_power_w: isFiniteNumber(live.latest_pv_w) ? live.latest_pv_w : null,
@@ -329,7 +383,7 @@ class BatteryDevice extends Homey.Device {
       savings_today_eur: this.getCapabilityValue('venuspilot_savings_today'),
       price_buy_eur: activeSlot?.price_buy_eur ?? this.getCapabilityValue('venuspilot_price_buy'),
       price_sell_eur: activeSlot?.price_sell_eur ?? this.getCapabilityValue('venuspilot_price_sell'),
-      reason: activeSlot?.reason || this.getCapabilityValue('venuspilot_reason') || '',
+      reason,
       tomorrow_available: Boolean(this.getCapabilityValue('venuspilot_tomorrow_prices')),
       measured_rte_pct: this.getCapabilityValue('venuspilot_measured_rte'),
       days_since_balance: this.getCapabilityValue('venuspilot_days_since_balance'),
@@ -340,13 +394,13 @@ class BatteryDevice extends Homey.Device {
   async notifyEvCharging(charging, powerW) {
     const { url, api_key: apiKey } = this.getSettings();
     await postEvStatus(url, apiKey, charging, powerW, DEFAULT_TIMEOUT_MS);
-    this.poll({ forceFull: true }).catch((err) => this.error('Post-EV poll failed:', err.message));
+    await this.poll({ forceFull: true }).catch((err) => this.error('Post-EV poll failed:', err.message));
   }
 
   async setBatteryOverride(mode, options = {}) {
     const { url, api_key: apiKey } = this.getSettings();
     await postOverride(url, apiKey, mode, options, DEFAULT_TIMEOUT_MS);
-    this.poll({ forceFull: true }).catch((err) => this.error('Post-override poll failed:', err.message));
+    await this.poll({ forceFull: true }).catch((err) => this.error('Post-override poll failed:', err.message));
   }
 
   async pushPvPower(powerW) {
@@ -366,11 +420,30 @@ class BatteryDevice extends Homey.Device {
   }
 
   async onSettings({ newSettings, changedKeys }) {
-    if (changedKeys.includes('url')) {
-      normalizeBaseUrl(newSettings.url);
+    const urlChanged = changedKeys.includes('url');
+    const keyChanged = changedKeys.includes('api_key');
+
+    if (urlChanged) {
+      const normalized = normalizeBaseUrl(newSettings.url);
+      await getStatus(normalized, DEFAULT_TIMEOUT_MS);
     }
 
-    if (changedKeys.includes('poll_interval') || changedKeys.includes('url') || changedKeys.includes('invert_power')) {
+    if (urlChanged || keyChanged) {
+      const apiKey = typeof newSettings.api_key === 'string' ? newSettings.api_key.trim() : '';
+      if (apiKey.length > 0) {
+        const normalized = normalizeBaseUrl(newSettings.url);
+        try {
+          await verifyApiKey(normalized, apiKey, DEFAULT_TIMEOUT_MS);
+        } catch (err) {
+          if (err?.statusCode === 401 || err?.statusCode === 503) {
+            throw new Error(`API key rejected (${err.message})`);
+          }
+          throw err;
+        }
+      }
+    }
+
+    if (changedKeys.includes('poll_interval') || urlChanged || changedKeys.includes('invert_power')) {
       this.applyUpdatedSettings(newSettings);
     }
   }

@@ -4,6 +4,15 @@
     "en": "Manual Override Active",
     "nl": "Handmatige override actief"
   },
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Manual override started",
+    "nl": "Handmatige override gestart"
+  },
+  "insightsTitleFalse": {
+    "en": "Manual override ended",
+    "nl": "Handmatige override beëindigd"
+  },
   "getable": true,
   "setable": false,
   "uiComponent": "sensor"

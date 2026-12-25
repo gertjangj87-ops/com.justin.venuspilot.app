@@ -108,6 +108,8 @@ class BatteryDriver extends Homey.Driver {
         }
         throw err;
       }
+    } else if (status?.webhook_secret_configured === true) {
+      warning = 'Warning: VenusPilot has WEBHOOK_SECRET configured. Fill in your API key or POST actions will fail with HTTP 401.';
     } else if (status?.dry_run === false) {
       warning = 'Warning: VenusPilot is in live mode without an API key configured. POST actions may fail with HTTP 503.';
     }
