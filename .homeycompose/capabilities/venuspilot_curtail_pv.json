@@ -1,0 +1,19 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "PV Curtailment Recommended",
+    "nl": "Zon-afschakeling aanbevolen"
+  },
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "PV curtailment recommended",
+    "nl": "Zon-afschakeling aanbevolen"
+  },
+  "insightsTitleFalse": {
+    "en": "PV curtailment cleared",
+    "nl": "Zon-afschakeling niet meer nodig"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}
