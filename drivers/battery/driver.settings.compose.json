@@ -65,13 +65,26 @@
         }
       },
       {
+        "id": "block_simulator_energy",
+        "type": "checkbox",
+        "label": {
+          "en": "Block simulated battery in Homey Energy",
+          "nl": "Simulatordata blokkeren in Homey Energy"
+        },
+        "value": true,
+        "hint": {
+          "en": "Keep Homey Energy & Insights clean by clearing power/energy/SoC capabilities while VenusPilot runs in simulator mode (widgets still display simulated data).",
+          "nl": "Houdt Homey Energy & Insights schoon door vermogen/energie/SoC op leeg te zetten zolang VenusPilot in simulatormodus draait (widgets blijven simulatie wel tonen)."
+        }
+      },
+      {
         "id": "battery_capacity_kwh",
         "type": "number",
         "label": {
-          "en": "Battery capacity",
-          "nl": "Accucapaciteit"
+          "en": "Usable battery capacity",
+          "nl": "Bruikbare accucapaciteit"
         },
-        "value": 5.12,
+        "value": 4.7,
         "min": 1,
         "max": 100,
         "step": 0.01,
@@ -80,8 +93,40 @@
           "nl": "kWh"
         },
         "hint": {
-          "en": "Used for time-to-full / autonomy estimates in the Live widget (5.12 kWh per Marstek Venus E 3.0).",
-          "nl": "Gebruikt voor tijd-tot-vol / autonomieschatting in de Actueel-widget (5,12 kWh per Marstek Venus E 3.0)."
+          "en": "Usable capacity between min and max SoC for ETA estimates (4.70 kWh for a Marstek Venus E 3.0 over 12–100%).",
+          "nl": "Bruikbare capaciteit tussen min- en max-SoC voor ETA-schatting (4,70 kWh voor een Marstek Venus E 3.0 over 12–100%)."
+        }
+      },
+      {
+        "id": "min_soc_pct",
+        "type": "number",
+        "label": {
+          "en": "Minimum SoC",
+          "nl": "Minimale SoC"
+        },
+        "value": 12,
+        "min": 0,
+        "max": 50,
+        "step": 1,
+        "units": {
+          "en": "%",
+          "nl": "%"
+        }
+      },
+      {
+        "id": "max_soc_pct",
+        "type": "number",
+        "label": {
+          "en": "Maximum SoC",
+          "nl": "Maximale SoC"
+        },
+        "value": 100,
+        "min": 50,
+        "max": 100,
+        "step": 1,
+        "units": {
+          "en": "%",
+          "nl": "%"
         }
       }
     ]
