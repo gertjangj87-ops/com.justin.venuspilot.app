@@ -11,12 +11,13 @@
         --vp-text: var(--homey-text-color, #0f172a);
         --vp-muted: var(--homey-text-color-light, #64748b);
         --vp-soc-line: var(--homey-text-color, #0f172a);
-        --vp-charge: #0ea5e9;
-        --vp-discharge: #10b981;
-        --vp-export: #f59e0b;
-        --vp-pv: #f59e0b;
-        --vp-ev: #8b5cf6;
+        --vp-charge: #9333ea;
+        --vp-discharge: #c084fc;
+        --vp-export: #3b82f6;
+        --vp-pv: #f97316;
+        --vp-ev: #6366f1;
         --vp-hold: #94a3b8;
+        --vp-savings: #10b981;
       }
 
       .homey-dark-mode,
@@ -84,12 +85,12 @@
         border-radius: 999px;
         font-size: 9.5px;
         font-weight: 700;
-        background: rgba(16, 185, 129, 0.14);
-        color: var(--vp-discharge);
+        background: rgba(59, 130, 246, 0.14);
+        color: var(--vp-export);
       }
 
       .vp-pill.is-bal {
-        background: rgba(14, 165, 233, 0.15);
+        background: rgba(147, 51, 234, 0.15);
         color: var(--vp-charge);
       }
 
@@ -136,7 +137,6 @@
         cursor: pointer;
       }
 
-      /* Smart headline / interactive scrubber inspector */
       .vp-headline {
         display: flex;
         align-items: center;
@@ -162,7 +162,7 @@
       .vp-headline-right {
         flex-shrink: 0;
         font-weight: 700;
-        color: var(--vp-discharge);
+        color: var(--vp-savings);
         white-space: nowrap;
       }
 
@@ -244,9 +244,9 @@
       }
 
       .vp-svg-pv {
-        fill: rgba(245, 158, 11, 0.16);
-        stroke: rgba(245, 158, 11, 0.7);
-        stroke-width: 1.4;
+        fill: rgba(249, 115, 22, 0.18);
+        stroke: rgba(249, 115, 22, 0.85);
+        stroke-width: 1.5;
       }
 
       .vp-svg-muted { fill: var(--vp-muted); }
@@ -322,17 +322,18 @@
     </div>
 
     <script type="text/javascript">
+      // Battery = Purple (#9333ea charge / #c084fc discharge), Grid Export = Blue (#3b82f6), Solar = Orange (#f97316)
       var MODE_COLORS = {
-        CHARGE: '#0ea5e9',
-        DISCHARGE: '#10b981',
-        EXPORT: '#f59e0b',
-        EV_PAUSE: '#8b5cf6',
+        CHARGE: '#9333ea',
+        DISCHARGE: '#c084fc',
+        EXPORT: '#3b82f6',
+        EV_PAUSE: '#6366f1',
         HOLD: '#94a3b8',
       };
 
       var state = {
         hours: 24,
-        priceKind: 'buy', // 'buy' | 'sell'
+        priceKind: 'buy',
         showPv: true,
         data: null,
         selectedIdx: -1,
@@ -493,7 +494,6 @@
             return;
           }
 
-          // Default smart summary: Next mode change + Low & Peak price
           var summaryParts = [];
           if (slots.length > 0) {
             var curMode = slots[0].mode;
@@ -568,15 +568,14 @@
           function yPrice(p) { return padT + plotH - ((p - minP) / rangeP) * plotH; }
           function ySoc(soc) { return padT + plotH - (Math.max(0, Math.min(100, soc)) / 100) * plotH; }
 
-          // Gradient defs for SoC area fill
+          // Purple battery SoC gradient fill
           var defs = svgEl('defs');
           var grad = svgEl('linearGradient', { id: 'vpSocGrad', x1: '0', y1: '0', x2: '0', y2: '1' });
-          grad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#0ea5e9', 'stop-opacity': '0.18' }));
-          grad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#0ea5e9', 'stop-opacity': '0.0' }));
+          grad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#9333ea', 'stop-opacity': '0.18' }));
+          grad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#9333ea', 'stop-opacity': '0.0' }));
           defs.appendChild(grad);
           svg.appendChild(defs);
 
-          // Horizontal grid lines (0%, 50%, 100% SoC)
           [0, 50, 100].forEach(function (pct) {
             var y = ySoc(pct);
             svg.appendChild(svgEl('line', {
@@ -590,7 +589,7 @@
             }));
           });
 
-          // Midnight ("Tomorrow") divider line
+          // Midnight ("Tomorrow") divider
           var firstDay = getLocalDayKey(slots[0].start_utc, tz);
           for (var dIdx = 1; dIdx < slots.length; dIdx += 1) {
             var dayKey = getLocalDayKey(slots[dIdx].start_utc, tz);
@@ -616,7 +615,7 @@
             }
           }
 
-          // Optional golden Solar PV forecast area curve behind bars
+          // Orange Solar PV forecast curve
           if (state.showPv) {
             var maxPv = Math.max.apply(null, [800].concat(slots.map(function (s) { return Number(s.pv_pred_w) || 0; })));
             var hasPv = slots.some(function (s) { return Number(s.pv_pred_w) > 30; });
@@ -635,7 +634,7 @@
             }
           }
 
-          // Mode-colored EPEX price bars
+          // EPEX price bars colored by mode
           var zeroY = yPrice(0);
           slots.forEach(function (slot, idx) {
             var p = getSlotPrice(slot);
@@ -650,12 +649,12 @@
               width: Math.max(1.2, barW - 0.7).toFixed(2),
               height: barH.toFixed(2),
               fill: color,
-              opacity: isSel ? '0.95' : '0.46',
+              opacity: isSel ? '0.95' : '0.5',
               rx: 1.5,
             }));
           });
 
-          // Smooth Bezier SoC curve + subtle area fill + glowing NOW dot
+          // Smooth Bezier SoC curve + purple NOW dot
           var socPts = [];
           slots.forEach(function (slot, idx) {
             if (typeof slot.expected_soc_pct === 'number' && isFinite(slot.expected_soc_pct)) {
@@ -669,7 +668,7 @@
               + ' L ' + socPts[0][0].toFixed(1) + ' ' + (padT + plotH).toFixed(1) + ' Z';
             svg.appendChild(svgEl('path', { d: socArea, fill: 'url(#vpSocGrad)' }));
             svg.appendChild(svgEl('path', { d: socPath, class: 'vp-svg-soc' }));
-            svg.appendChild(svgEl('circle', { cx: socPts[0][0].toFixed(1), cy: socPts[0][1].toFixed(1), r: 3.5, fill: '#0ea5e9' }));
+            svg.appendChild(svgEl('circle', { cx: socPts[0][0].toFixed(1), cy: socPts[0][1].toFixed(1), r: 3.5, fill: '#9333ea' }));
           }
 
           // Interactive scrubber crosshair
@@ -688,21 +687,19 @@
                 cx: sx.toFixed(1),
                 cy: ySoc(selSoc).toFixed(1),
                 r: 4.2,
-                fill: '#0ea5e9',
+                fill: '#9333ea',
                 stroke: '#ffffff',
                 'stroke-width': 1.5,
               }));
             }
           }
 
-          // Axis labels
           svg.appendChild(svgEl('text', { x: padL - 4, y: padT + 7, 'text-anchor': 'end', class: 'vp-svg-muted', 'font-size': 9 }, '€' + maxP.toFixed(2)));
           svg.appendChild(svgEl('text', { x: padL - 4, y: padT + plotH, 'text-anchor': 'end', class: 'vp-svg-muted', 'font-size': 9 }, '€' + minP.toFixed(2)));
           svg.appendChild(svgEl('text', { x: W - padR + 4, y: padT + 7, 'text-anchor': 'start', class: 'vp-svg-soc-label', 'font-size': 9 }, '100%'));
           svg.appendChild(svgEl('text', { x: W - padR + 4, y: ySoc(50) + 3, 'text-anchor': 'start', class: 'vp-svg-muted', 'font-size': 8.5 }, '50%'));
           svg.appendChild(svgEl('text', { x: W - padR + 4, y: padT + plotH, 'text-anchor': 'start', class: 'vp-svg-soc-label', 'font-size': 9 }, '0%'));
 
-          // Bottom time axis aligned to bar centers
           var tickCount = 4;
           for (var t = 0; t <= tickCount; t += 1) {
             var slotIdx = Math.min(slots.length - 1, Math.round((t / tickCount) * (slots.length - 1)));
@@ -758,7 +755,6 @@
             });
         }
 
-        // In-widget horizon switcher
         document.querySelectorAll('.vp-zoom-btn').forEach(function (btn) {
           btn.addEventListener('click', function () {
             var nextH = Number(btn.getAttribute('data-hours')) || 24;
@@ -771,7 +767,6 @@
           });
         });
 
-        // Buy / Sell price toggle
         priceToggleBtn.addEventListener('click', function () {
           haptic(Homey);
           state.priceKind = state.priceKind === 'buy' ? 'sell' : 'buy';
@@ -780,7 +775,6 @@
           renderChart();
         });
 
-        // Interactive pointer/touch scrubber
         var chartWrap = document.getElementById('vp-chart-wrap');
         var scrubbing = false;
 
