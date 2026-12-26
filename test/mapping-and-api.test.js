@@ -398,18 +398,21 @@ test('postPvPower clamps negative standby Watts to 0 and rejects unknown enum mo
   );
 });
 
-test('both Live and Forecast widget APIs proxy cleanly through the battery device', async () => {
+test('both Live and Forecast widget APIs are read-only and proxy cleanly through the battery device', async () => {
   const liveApi = require('../widgets/live/api');
   const forecastApi = require('../widgets/schedule/api');
 
-  let lastOverride = null;
   const fakeDevice = {
     getAvailable: () => true,
     async getDashboardSnapshot({ maxHours }) {
-      return { active_mode: 'HOLD', maxHours, slots: [{ mode: 'HOLD' }] };
-    },
-    async setBatteryOverride(mode, opts) {
-      lastOverride = { mode, opts };
+      return {
+        active_mode: 'HOLD',
+        pv_charging: true,
+        pv_charge_w: 850,
+        today: { charged_kwh: 4.2, discharged_kwh: 3.1, pv_kwh: 6.4, grid_import_kwh: 5.0, grid_export_kwh: 1.8, savings_eur: 1.45 },
+        maxHours,
+        slots: [{ mode: 'HOLD' }],
+      };
     },
   };
   const fakeHomey = {
@@ -421,16 +424,15 @@ test('both Live and Forecast widget APIs proxy cleanly through the battery devic
     },
   };
 
+  assert.equal('setOverride' in liveApi, false);
+  assert.equal('setOverride' in forecastApi, false);
+
   const live = await liveApi.getLive({ homey: fakeHomey });
   assert.equal(live.configured, true);
   assert.equal('slots' in live, false);
-
-  const afterOverride = await liveApi.setOverride({
-    homey: fakeHomey,
-    body: { mode: 'charge', duration_minutes: 90 },
-  });
-  assert.deepEqual(lastOverride, { mode: 'CHARGE', opts: { durationMinutes: 90 } });
-  assert.equal(afterOverride.configured, true);
+  assert.equal(live.pv_charging, true);
+  assert.equal(live.pv_charge_w, 850);
+  assert.equal(live.today.pv_kwh, 6.4);
 
   const forecast = await forecastApi.getForecast({ homey: fakeHomey, query: { hours: '36' } });
   assert.equal(forecast.configured, true);

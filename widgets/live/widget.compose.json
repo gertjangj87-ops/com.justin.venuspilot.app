@@ -29,25 +29,12 @@
           }
         }
       ]
-    },
-    {
-      "id": "show_controls",
-      "type": "checkbox",
-      "title": {
-        "en": "Show quick mode controls",
-        "nl": "Toon snelle modusknoppen"
-      },
-      "value": true
     }
   ],
   "api": {
     "getLive": {
       "method": "GET",
       "path": "/live"
-    },
-    "setOverride": {
-      "method": "POST",
-      "path": "/override"
     }
   }
 }

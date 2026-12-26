@@ -360,6 +360,28 @@ class BatteryDevice extends Homey.Device {
     const override = live.override || status.override || null;
     const evCharging = Boolean(this.getCapabilityValue('venuspilot_ev_charging'));
     const socPct = this.getCapabilityValue('measure_battery');
+    const batPowerW = this.getCapabilityValue('measure_power');
+    const pvPowerW = isFiniteNumber(live.latest_pv_w) ? live.latest_pv_w : null;
+    const pvCharging = typeof live.pv_charging === 'boolean'
+      ? live.pv_charging
+      : (isFiniteNumber(batPowerW) && batPowerW > 25 && isFiniteNumber(pvPowerW) && pvPowerW > 25);
+    const pvChargeW = isFiniteNumber(live.pv_charge_w)
+      ? live.pv_charge_w
+      : (pvCharging && isFiniteNumber(batPowerW) && isFiniteNumber(pvPowerW)
+        ? Math.min(batPowerW, pvPowerW)
+        : 0);
+
+    const rawToday = status.today && typeof status.today === 'object' ? status.today : null;
+    const today = rawToday
+      ? {
+        charged_kwh: isFiniteNumber(rawToday.charged_kwh) ? rawToday.charged_kwh : null,
+        discharged_kwh: isFiniteNumber(rawToday.discharged_kwh) ? rawToday.discharged_kwh : null,
+        pv_kwh: isFiniteNumber(rawToday.pv_kwh) ? rawToday.pv_kwh : null,
+        grid_import_kwh: isFiniteNumber(rawToday.grid_import_kwh) ? rawToday.grid_import_kwh : null,
+        grid_export_kwh: isFiniteNumber(rawToday.grid_export_kwh) ? rawToday.grid_export_kwh : null,
+        savings_eur: isFiniteNumber(rawToday.savings_eur) ? rawToday.savings_eur : null,
+      }
+      : null;
 
     const reason = resolveEffectiveReason({
       activeMode,
@@ -378,6 +400,9 @@ class BatteryDevice extends Homey.Device {
       dry_run: Boolean(live.dry_run ?? status.dry_run ?? this.getCapabilityValue('venuspilot_dry_run')),
       active_mode: activeMode,
       charging_state: this.getCapabilityValue('battery_charging_state') || 'idle',
+      pv_charging: pvCharging,
+      pv_charge_w: pvChargeW,
+      block_pv_charge: Boolean(live.block_pv_charge ?? status.block_pv_charge),
       override_active: overrideActive,
       override_mode: this.getCapabilityValue('venuspilot_override_mode') || 'AUTO',
       override_until_utc: override?.until_utc || null,
@@ -393,12 +418,13 @@ class BatteryDevice extends Homey.Device {
       p1_stale: Boolean(p1?.stale),
       soc_pct: socPct,
       target_soc_pct: activeSlot?.target_soc_pct ?? this.getCapabilityValue('venuspilot_target_soc'),
-      battery_power_w: this.getCapabilityValue('measure_power'),
+      battery_power_w: batPowerW,
       p1_power_w: isFiniteNumber(p1?.power_w) ? p1.power_w : null,
-      pv_power_w: isFiniteNumber(live.latest_pv_w) ? live.latest_pv_w : null,
+      pv_power_w: pvPowerW,
       pv_forecast_now_w: isFiniteNumber(activeSlot?.pv_pred_w) ? activeSlot.pv_pred_w : null,
       home_net_load_w: isFiniteNumber(live.home_net_load_w) ? live.home_net_load_w : null,
       savings_today_eur: this.getCapabilityValue('venuspilot_savings_today'),
+      today,
       price_spot_eur: isFiniteNumber(activeSlot?.price_spot_eur) ? activeSlot.price_spot_eur : null,
       price_buy_eur: activeSlot?.price_buy_eur ?? this.getCapabilityValue('venuspilot_price_buy'),
       price_sell_eur: activeSlot?.price_sell_eur ?? this.getCapabilityValue('venuspilot_price_sell'),
