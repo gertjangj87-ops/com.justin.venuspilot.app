@@ -22,6 +22,7 @@ const {
   getSchedule,
   verifyApiKey,
   postEvStatus,
+  postHomeState,
   postOverride,
   postPvPower,
 } = require('../lib/venuspilot-api');
@@ -327,7 +328,8 @@ test('repo hygiene, pair HTML safety, and Flow trigger non-collision', () => {
   assert.equal(triggerIds.includes('venuspilot_mode_changed'), false);
   assert.equal(triggerIds.includes('operating_mode_changed'), true);
   assert.equal(triggerIds.includes('venuspilot_alarm_changed'), true);
-  assert.equal(flow.conditions.length, 5);
+  assert.equal(triggerIds.includes('curtail_pv_changed'), true);
+  assert.equal(flow.conditions.length, 7);
 
   const pkg = JSON.parse(
     fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'),
@@ -471,4 +473,45 @@ test('both Live and Forecast widget APIs are read-only and proxy cleanly through
   assert.equal(forecast.configured, true);
   assert.equal(forecast.maxHours, 36);
   assert.equal(forecast.slots.length, 1);
+});
+
+test('postHomeState and rc.14 status/live fields map cleanly and validate enum values', async (t) => {
+  const received = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      received.push({ url: req.url, key: req.headers['x-api-key'], body: body ? JSON.parse(body) : null });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, home_state: 'away' }));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  await postHomeState(baseUrl, 'sec', 'away', 48);
+  await postHomeState(baseUrl, 'sec', 'home', 48);
+  await assert.rejects(() => postHomeState(baseUrl, 'sec', 'vacation'), /Invalid home state/i);
+
+  assert.deepEqual(received, [
+    { url: '/api/state', key: 'sec', body: { state: 'away', ttl_hours: 48 } },
+    { url: '/api/state', key: 'sec', body: { state: 'home' } },
+  ]);
+
+  const mapped = mapStatusToCapabilities({
+    active_mode: 'HOLD',
+    home_state: 'away',
+    curtail_pv_recommended: true,
+    marginal_energy_value_eur_kwh: 0.2984,
+    expected_solar_spill_today_kwh: 2.45,
+  });
+  assert.equal(mapped.venuspilot_home_state, 'away');
+  assert.equal(mapped.venuspilot_curtail_pv, true);
+  assert.equal(mapped.venuspilot_energy_value, 0.2984);
+  assert.equal(mapped.venuspilot_solar_spill_today, 2.45);
+
+  const unknownState = mapTelemetryToCapabilities({ home_state: 'invalid_state' });
+  assert.equal('venuspilot_home_state' in unknownState, false);
 });

@@ -488,6 +488,8 @@
           peak: tr(Homey, 'widget.peak', 'Peak'),
           peakShort: tr(Homey, 'widget.peak_short', 'peak'),
           endValue: tr(Homey, 'widget.end_value', 'End value'),
+          batteryValue: tr(Homey, 'widget.battery_value', 'Battery value'),
+          spill: tr(Homey, 'widget.spill', 'Spill'),
           solar: tr(Homey, 'widget.legend_pv', 'Solar'),
           tapInspect: tr(Homey, 'widget.tap_inspect', 'Drag chart to inspect'),
           noDevice: tr(Homey, 'widget.no_device', 'Pair a VenusPilot Battery device first.'),
@@ -801,8 +803,13 @@
           document.getElementById('vp-soc-now').textContent = socTxt;
 
           var metaParts = [];
-          if (typeof data.terminal_value_eur_kwh === 'number' && isFinite(data.terminal_value_eur_kwh)) {
+          if (typeof data.marginal_energy_value_eur_kwh === 'number' && isFinite(data.marginal_energy_value_eur_kwh)) {
+            metaParts.push(labels.batteryValue + ' ' + fmtEur(data.marginal_energy_value_eur_kwh, 2) + '/kWh');
+          } else if (typeof data.terminal_value_eur_kwh === 'number' && isFinite(data.terminal_value_eur_kwh)) {
             metaParts.push(labels.endValue + ' ' + fmtEur(data.terminal_value_eur_kwh, 2) + '/kWh');
+          }
+          if (typeof data.expected_solar_spill_today_kwh === 'number' && isFinite(data.expected_solar_spill_today_kwh) && data.expected_solar_spill_today_kwh > 0.1) {
+            metaParts.push(labels.spill + ' ' + data.expected_solar_spill_today_kwh.toFixed(1).replace('.', ',') + ' kWh');
           }
           if (typeof data.measured_rte_pct === 'number' && isFinite(data.measured_rte_pct)) {
             metaParts.push('RTE ' + Math.round(data.measured_rte_pct) + '%');

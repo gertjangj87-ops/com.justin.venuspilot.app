@@ -1,0 +1,17 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Battery Energy Value",
+    "nl": "Accuwaarde (marginaal)"
+  },
+  "units": {
+    "en": "€/kWh",
+    "nl": "€/kWh"
+  },
+  "decimals": 3,
+  "insights": true,
+  "chartType": "stepLine",
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

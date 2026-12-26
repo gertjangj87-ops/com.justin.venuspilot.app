@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.justin.venuspilot.app",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "compatibility": ">=12.4.5",
   "sdk": 3,
   "platforms": [
@@ -113,6 +113,48 @@
               "en": "Battery unreachable",
               "nl": "Battery unreachable"
             }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          }
+        ]
+      },
+      {
+        "id": "curtail_pv_changed",
+        "title": {
+          "en": "PV curtailment recommendation changed",
+          "nl": "Zon-afschakeling aanbeveling is gewijzigd"
+        },
+        "tokens": [
+          {
+            "name": "curtail_recommended",
+            "type": "boolean",
+            "title": {
+              "en": "Curtail PV recommended",
+              "nl": "Zon afschakelen aanbevolen"
+            }
+          },
+          {
+            "name": "price_sell",
+            "type": "number",
+            "title": {
+              "en": "Export price (€/kWh)",
+              "nl": "Terugleverprijs (€/kWh)"
+            },
+            "example": -0.05
+          },
+          {
+            "name": "soc_pct",
+            "type": "number",
+            "title": {
+              "en": "Battery SoC (%)",
+              "nl": "Accuniveau (%)"
+            },
+            "example": 99
           }
         ],
         "args": [
@@ -241,6 +283,62 @@
             "type": "device",
             "name": "device",
             "filter": "driver_id=battery"
+          }
+        ]
+      },
+      {
+        "id": "is_curtail_pv_recommended",
+        "title": {
+          "en": "PV curtailment !{{is|is not}} recommended",
+          "nl": "Zon-afschakeling !{{wordt|wordt niet}} aanbevolen"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          }
+        ]
+      },
+      {
+        "id": "is_home_state",
+        "title": {
+          "en": "Home presence !{{is|is not}}",
+          "nl": "Aanwezigheidsstatus !{{is|is niet}}"
+        },
+        "titleFormatted": {
+          "en": "Home presence !{{is|is not}} [[state]]",
+          "nl": "Aanwezigheidsstatus !{{is|is niet}} [[state]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          },
+          {
+            "type": "dropdown",
+            "name": "state",
+            "title": {
+              "en": "Presence",
+              "nl": "Aanwezigheid"
+            },
+            "values": [
+              {
+                "id": "home",
+                "label": {
+                  "en": "Home",
+                  "nl": "Thuis"
+                }
+              },
+              {
+                "id": "away",
+                "label": {
+                  "en": "Away",
+                  "nl": "Afwezig"
+                }
+              }
+            ]
           }
         ]
       }
@@ -487,6 +585,64 @@
             }
           }
         ]
+      },
+      {
+        "id": "set_home_state",
+        "title": {
+          "en": "Set home presence state",
+          "nl": "Zet aanwezigheidsstatus"
+        },
+        "titleFormatted": {
+          "en": "Set home presence to [[state]] (auto-reset after [[ttl_hours]] hours)",
+          "nl": "Zet aanwezigheid op [[state]] (verloop na [[ttl_hours]] uur)"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=battery"
+          },
+          {
+            "type": "dropdown",
+            "name": "state",
+            "title": {
+              "en": "Presence state",
+              "nl": "Aanwezigheid"
+            },
+            "values": [
+              {
+                "id": "home",
+                "label": {
+                  "en": "Home",
+                  "nl": "Thuis"
+                }
+              },
+              {
+                "id": "away",
+                "label": {
+                  "en": "Away",
+                  "nl": "Afwezig"
+                }
+              }
+            ]
+          },
+          {
+            "type": "number",
+            "name": "ttl_hours",
+            "required": false,
+            "min": 0.25,
+            "max": 720,
+            "step": 0.25,
+            "title": {
+              "en": "Fallback duration in hours (optional, ignored for Home)",
+              "nl": "Vangnetduur in uren (optioneel, genegeerd bij Thuis)"
+            },
+            "placeholder": {
+              "en": "48",
+              "nl": "48"
+            }
+          }
+        ]
       }
     ]
   },
@@ -513,6 +669,10 @@
         "venuspilot_override_mode",
         "venuspilot_override_active",
         "venuspilot_ev_charging",
+        "venuspilot_home_state",
+        "venuspilot_curtail_pv",
+        "venuspilot_solar_spill_today",
+        "venuspilot_energy_value",
         "venuspilot_reason",
         "venuspilot_price_buy",
         "venuspilot_price_sell",
@@ -815,6 +975,25 @@
       "setable": false,
       "uiComponent": "sensor"
     },
+    "venuspilot_curtail_pv": {
+      "type": "boolean",
+      "title": {
+        "en": "PV Curtailment Recommended",
+        "nl": "Zon-afschakeling aanbevolen"
+      },
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "PV curtailment recommended",
+        "nl": "Zon-afschakeling aanbevolen"
+      },
+      "insightsTitleFalse": {
+        "en": "PV curtailment cleared",
+        "nl": "Zon-afschakeling niet meer nodig"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
     "venuspilot_days_since_balance": {
       "type": "number",
       "title": {
@@ -851,6 +1030,23 @@
       "uiComponent": "sensor",
       "icon": "/assets/capabilities/venuspilot_dry_run.svg"
     },
+    "venuspilot_energy_value": {
+      "type": "number",
+      "title": {
+        "en": "Battery Energy Value",
+        "nl": "Accuwaarde (marginaal)"
+      },
+      "units": {
+        "en": "€/kWh",
+        "nl": "€/kWh"
+      },
+      "decimals": 3,
+      "insights": true,
+      "chartType": "stepLine",
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
     "venuspilot_ev_charging": {
       "type": "boolean",
       "title": {
@@ -869,6 +1065,32 @@
       "getable": true,
       "setable": false,
       "uiComponent": "sensor"
+    },
+    "venuspilot_home_state": {
+      "type": "enum",
+      "title": {
+        "en": "Home Presence",
+        "nl": "Aanwezigheid"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "values": [
+        {
+          "id": "home",
+          "title": {
+            "en": "Home",
+            "nl": "Thuis"
+          }
+        },
+        {
+          "id": "away",
+          "title": {
+            "en": "Away",
+            "nl": "Afwezig"
+          }
+        }
+      ]
     },
     "venuspilot_measured_rte": {
       "type": "number",
@@ -1077,6 +1299,22 @@
         "en": "Physical battery active",
         "nl": "Fysieke accu actief"
       },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "venuspilot_solar_spill_today": {
+      "type": "number",
+      "title": {
+        "en": "Expected Solar Spill Today",
+        "nl": "Verwacht zon-overschot vandaag"
+      },
+      "units": {
+        "en": "kWh",
+        "nl": "kWh"
+      },
+      "decimals": 2,
+      "insights": true,
       "getable": true,
       "setable": false,
       "uiComponent": "sensor"

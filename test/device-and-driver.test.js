@@ -434,3 +434,71 @@ test('BatteryDevice actively clears Homey Energy capabilities to null in simulat
   assert.equal(snap.battery_power_w, -800);
   assert.equal(snap.charging_state, 'discharging');
 });
+
+test('BatteryDevice setHomeState posts /api/state and triggers curtail_pv_changed on state flip', async (t) => {
+  let curtail = false;
+  let homeState = 'home';
+
+  const { server, baseUrl } = await createMockServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      if (req.url === '/api/state' && req.method === 'POST') {
+        const parsed = JSON.parse(body);
+        homeState = parsed.state;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, home_state: homeState }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (req.url === '/api/schedule') {
+        res.end(JSON.stringify({ slots: [] }));
+        return;
+      }
+      res.end(JSON.stringify({
+        dry_run: true,
+        active_mode: 'HOLD',
+        home_state: homeState,
+        curtail_pv_recommended: curtail,
+        marginal_energy_value_eur_kwh: 0.2984,
+        expected_solar_spill_today_kwh: 1.75,
+        alarms: { any_active: false },
+        battery: { soc_pct: 99, ac_power_w: 0 },
+      }));
+    });
+  });
+  t.after(() => server.close());
+
+  const curtailEvents = [];
+  const device = new BatteryDevice();
+  device._settings = { url: baseUrl, api_key: 'sec', poll_interval: 300, invert_power: false };
+  device.driver = {
+    async triggerOperatingModeChanged() {},
+    async triggerAlarmChanged() {},
+    async triggerCurtailPvChanged(_dev, rec, sell, soc) {
+      curtailEvents.push({ rec, sell, soc });
+    },
+  };
+
+  await device.onInit();
+  await device._activePollPromise;
+  t.after(() => device.onUninit());
+
+  assert.equal(device.getCapabilityValue('venuspilot_home_state'), 'home');
+  assert.equal(curtailEvents.length, 0);
+
+  curtail = true;
+  await device.setHomeState('away', 48);
+
+  assert.equal(device.getCapabilityValue('venuspilot_home_state'), 'away');
+  assert.equal(device.getCapabilityValue('venuspilot_curtail_pv'), true);
+  assert.equal(curtailEvents.length, 1);
+  assert.equal(curtailEvents[0].rec, true);
+  assert.equal(curtailEvents[0].soc, 99);
+
+  const snap = await device.getDashboardSnapshot({ maxHours: 12 });
+  assert.equal(snap.home_state, 'away');
+  assert.equal(snap.curtail_pv_recommended, true);
+  assert.equal(snap.marginal_energy_value_eur_kwh, 0.2984);
+  assert.equal(snap.expected_solar_spill_today_kwh, 1.75);
+});

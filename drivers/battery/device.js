@@ -17,6 +17,7 @@ const {
   mapTelemetryToCapabilities,
   normalizeBaseUrl,
   postEvStatus,
+  postHomeState,
   postOverride,
   postPvPower,
   resolveEffectiveReason,
@@ -40,6 +41,10 @@ const REQUIRED_CAPABILITIES = [
   'venuspilot_override_mode',
   'venuspilot_override_active',
   'venuspilot_ev_charging',
+  'venuspilot_home_state',
+  'venuspilot_curtail_pv',
+  'venuspilot_solar_spill_today',
+  'venuspilot_energy_value',
   'venuspilot_reason',
   'venuspilot_price_buy',
   'venuspilot_price_sell',
@@ -79,6 +84,7 @@ class BatteryDevice extends Homey.Device {
 
     this._lastKnownMode = this.getCapabilityValue('venuspilot_mode') || null;
     this._lastKnownAlarm = this.getCapabilityValue('alarm_generic');
+    this._lastKnownCurtailPv = this.getCapabilityValue('venuspilot_curtail_pv');
 
     this.registerCapabilityListener('venuspilot_override_mode', async (mode) => {
       await this.setBatteryOverride(mode, {});
@@ -201,6 +207,7 @@ class BatteryDevice extends Homey.Device {
       };
       const previousMode = this._lastKnownMode;
       const previousAlarm = this._lastKnownAlarm;
+      const previousCurtailPv = this._lastKnownCurtailPv;
       let combinedUpdates = {};
 
       if (this._liveEndpointAvailable) {
@@ -286,6 +293,25 @@ class BatteryDevice extends Homey.Device {
           );
         }
       }
+
+      if (typeof combinedUpdates.venuspilot_curtail_pv === 'boolean') {
+        this._lastKnownCurtailPv = combinedUpdates.venuspilot_curtail_pv;
+        if (
+          previousCurtailPv !== null
+          && previousCurtailPv !== undefined
+          && previousCurtailPv !== combinedUpdates.venuspilot_curtail_pv
+          && typeof this.driver.triggerCurtailPvChanged === 'function'
+        ) {
+          const priceSell = combinedUpdates.venuspilot_price_sell ?? this.getCapabilityValue('venuspilot_price_sell') ?? 0;
+          const rawSoc = this._latestLive?.battery?.soc_pct ?? this._latestStatus?.battery?.soc_pct ?? this.getCapabilityValue('measure_battery') ?? 0;
+          await this.driver.triggerCurtailPvChanged(
+            this,
+            combinedUpdates.venuspilot_curtail_pv,
+            priceSell,
+            rawSoc,
+          );
+        }
+      }
     } catch (err) {
       if (this._destroyed) return;
       this._consecutiveFailures += 1;
@@ -349,6 +375,7 @@ class BatteryDevice extends Homey.Device {
         price_spot_eur: slot.price_spot_eur,
         price_buy_eur: slot.price_buy_eur,
         price_sell_eur: slot.price_sell_eur,
+        marginal_energy_value_eur_kwh: slot.marginal_energy_value_eur_kwh,
         pv_pred_w: slot.pv_pred_w,
         base_load_w: slot.base_load_w,
         reason: slot.reason,
@@ -436,6 +463,21 @@ class BatteryDevice extends Homey.Device {
       pv_charging: pvCharging,
       pv_charge_w: pvChargeW,
       block_pv_charge: Boolean(live.block_pv_charge ?? status.block_pv_charge),
+      home_state: live.home_state || status.home_state || this.getCapabilityValue('venuspilot_home_state') || 'home',
+      home_state_until_utc: live.home_state_until_utc || status.home_state_until_utc || null,
+      curtail_pv_recommended: Boolean(live.curtail_pv_recommended ?? status.curtail_pv_recommended ?? this.getCapabilityValue('venuspilot_curtail_pv')),
+      marginal_energy_value_eur_kwh: isFiniteNumber(live.marginal_energy_value_eur_kwh)
+        ? live.marginal_energy_value_eur_kwh
+        : (isFiniteNumber(status.marginal_energy_value_eur_kwh)
+          ? status.marginal_energy_value_eur_kwh
+          : (isFiniteNumber(schedule.marginal_energy_value_eur_kwh)
+            ? schedule.marginal_energy_value_eur_kwh
+            : this.getCapabilityValue('venuspilot_energy_value'))),
+      expected_solar_spill_today_kwh: isFiniteNumber(status.expected_solar_spill_today_kwh)
+        ? status.expected_solar_spill_today_kwh
+        : (isFiniteNumber(schedule.expected_solar_spill_today_kwh)
+          ? schedule.expected_solar_spill_today_kwh
+          : this.getCapabilityValue('venuspilot_solar_spill_today')),
       override_active: overrideActive,
       override_mode: this.getCapabilityValue('venuspilot_override_mode') || 'AUTO',
       override_until_utc: override?.until_utc || null,
@@ -491,6 +533,12 @@ class BatteryDevice extends Homey.Device {
   async pushPvPower(powerW) {
     const { url, api_key: apiKey } = this.getSettings();
     await postPvPower(url, apiKey, powerW, DEFAULT_TIMEOUT_MS);
+  }
+
+  async setHomeState(state, ttlHours) {
+    const { url, api_key: apiKey } = this.getSettings();
+    await postHomeState(url, apiKey, state, ttlHours, DEFAULT_TIMEOUT_MS);
+    await this.poll({ forceFull: true }).catch((err) => this.error('Post-state poll failed:', err.message));
   }
 
   applyUpdatedSettings(newSettings) {

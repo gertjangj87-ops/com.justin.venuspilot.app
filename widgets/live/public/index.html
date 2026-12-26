@@ -373,6 +373,8 @@
             <span class="vp-pill" id="vp-pv-charge">PV-laden: --</span>
             <span class="vp-pill" id="vp-fresh"><span class="vp-live-dot" id="vp-dot"></span><span id="vp-fresh-txt">Live</span></span>
             <span class="vp-pill" id="vp-dry-run" style="display:none;">PROEF</span>
+            <span class="vp-pill" id="vp-away" style="display:none;">Afwezig</span>
+            <span class="vp-pill is-alarm" id="vp-curtail" style="display:none;">Zon afschakelen</span>
             <span class="vp-pill is-ev" id="vp-ev" style="display:none;">EV</span>
             <span class="vp-pill is-alarm" id="vp-alarm" style="display:none;">ALARM</span>
           </div>
@@ -705,6 +707,22 @@
             alarmEl.textContent = data.alarm_detail || 'ALARM';
           } else {
             alarmEl.style.display = 'none';
+          }
+
+          var awayEl = document.getElementById('vp-away');
+          if (data.home_state === 'away') {
+            awayEl.style.display = 'inline-flex';
+            awayEl.textContent = tr(Homey, 'widget.away', 'Away');
+          } else {
+            awayEl.style.display = 'none';
+          }
+
+          var curtailEl = document.getElementById('vp-curtail');
+          if (data.curtail_pv_recommended) {
+            curtailEl.style.display = 'inline-flex';
+            curtailEl.textContent = '⚠ ' + tr(Homey, 'widget.curtail_pv', 'Curtail PV');
+          } else {
+            curtailEl.style.display = 'none';
           }
 
           var hasSoc = typeof data.soc_pct === 'number' && isFinite(data.soc_pct);
