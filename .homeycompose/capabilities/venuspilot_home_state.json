@@ -1,0 +1,26 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Home Presence",
+    "nl": "Aanwezigheid"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "values": [
+    {
+      "id": "home",
+      "title": {
+        "en": "Home",
+        "nl": "Thuis"
+      }
+    },
+    {
+      "id": "away",
+      "title": {
+        "en": "Away",
+        "nl": "Afwezig"
+      }
+    }
+  ]
+}

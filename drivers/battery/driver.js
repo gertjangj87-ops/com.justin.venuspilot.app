@@ -18,6 +18,7 @@ class BatteryDriver extends Homey.Driver {
   async onInit() {
     this._modeChangedTrigger = this.homey.flow.getDeviceTriggerCard('operating_mode_changed');
     this._alarmChangedTrigger = this.homey.flow.getDeviceTriggerCard('venuspilot_alarm_changed');
+    this._curtailPvTrigger = this.homey.flow.getDeviceTriggerCard('curtail_pv_changed');
 
     this.homey.flow.getConditionCard('is_operating_mode').registerRunListener(async (args) => {
       return args.device.getCapabilityValue('venuspilot_mode') === args.mode;
@@ -37,6 +38,14 @@ class BatteryDriver extends Homey.Driver {
 
     this.homey.flow.getConditionCard('is_alarm_active').registerRunListener(async (args) => {
       return Boolean(args.device.getCapabilityValue('alarm_generic'));
+    });
+
+    this.homey.flow.getConditionCard('is_curtail_pv_recommended').registerRunListener(async (args) => {
+      return Boolean(args.device.getCapabilityValue('venuspilot_curtail_pv'));
+    });
+
+    this.homey.flow.getConditionCard('is_home_state').registerRunListener(async (args) => {
+      return (args.device.getCapabilityValue('venuspilot_home_state') || 'home') === args.state;
     });
 
     this.homey.flow.getActionCard('notify_ev_charging').registerRunListener(async (args) => {
@@ -73,6 +82,14 @@ class BatteryDriver extends Homey.Driver {
       return true;
     });
 
+    this.homey.flow.getActionCard('set_home_state').registerRunListener(async (args) => {
+      const ttlHours = typeof args.ttl_hours === 'number' && Number.isFinite(args.ttl_hours)
+        ? args.ttl_hours
+        : undefined;
+      await args.device.setHomeState(args.state, ttlHours);
+      return true;
+    });
+
     this.log('VenusPilot BatteryDriver initialized');
   }
 
@@ -90,6 +107,15 @@ class BatteryDriver extends Homey.Driver {
     await this._alarmChangedTrigger.trigger(device, {
       alarm_active: Boolean(alarmActive),
       reason: reason || 'None',
+    });
+  }
+
+  async triggerCurtailPvChanged(device, curtailRecommended, priceSell, socPct) {
+    if (!this._curtailPvTrigger) return;
+    await this._curtailPvTrigger.trigger(device, {
+      curtail_recommended: Boolean(curtailRecommended),
+      price_sell: typeof priceSell === 'number' && Number.isFinite(priceSell) ? priceSell : 0,
+      soc_pct: typeof socPct === 'number' && Number.isFinite(socPct) ? socPct : 0,
     });
   }
 

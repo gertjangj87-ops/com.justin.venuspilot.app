@@ -1,0 +1,16 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Expected Solar Spill Today",
+    "nl": "Verwacht zon-overschot vandaag"
+  },
+  "units": {
+    "en": "kWh",
+    "nl": "kWh"
+  },
+  "decimals": 2,
+  "insights": true,
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}
