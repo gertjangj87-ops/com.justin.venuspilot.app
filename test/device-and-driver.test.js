@@ -163,11 +163,21 @@ test('BatteryDevice getDashboardSnapshot awaits active poll and _destroyed guard
     res.end(JSON.stringify({
       dry_run: true,
       active_mode: 'HOLD',
+      pv_charging: true,
+      pv_charge_w: 850,
       alarms: { any_active: false },
-      battery: { soc_pct: 72, ac_power_w: 0 },
+      battery: { soc_pct: 72, ac_power_w: 850 },
       p1: { power_w: 450 },
       latest_pv_w: 1200,
       home_net_load_w: 1650,
+      today: {
+        charged_kwh: 4.2,
+        discharged_kwh: 3.1,
+        pv_kwh: 6.4,
+        grid_import_kwh: 5.0,
+        grid_export_kwh: 1.8,
+        savings_eur: 1.45,
+      },
     }));
   });
   t.after(() => server.close());
@@ -190,6 +200,10 @@ test('BatteryDevice getDashboardSnapshot awaits active poll and _destroyed guard
   assert.equal(snap.home_net_load_w, 1650);
   assert.equal(snap.battery_capacity_kwh, 5.12);
   assert.equal(snap.p1_stale, false);
+  assert.equal(snap.pv_charging, true);
+  assert.equal(snap.pv_charge_w, 850);
+  assert.equal(snap.today.charged_kwh, 4.2);
+  assert.equal(snap.today.pv_kwh, 6.4);
 
   // Destroy device and ensure subsequent poll does nothing
   await device.onUninit();

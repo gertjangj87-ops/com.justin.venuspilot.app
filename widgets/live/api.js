@@ -24,20 +24,4 @@ module.exports = {
     const snapshot = await device.getDashboardSnapshot({ maxHours: 6 });
     return toLivePayload(snapshot);
   },
-
-  async setOverride({ homey, body }) {
-    const device = getPrimaryBatteryDevice(homey);
-    if (!device) {
-      throw new Error('No VenusPilot battery device paired');
-    }
-
-    const mode = typeof body?.mode === 'string' ? body.mode.trim().toUpperCase() : '';
-    const durationMinutes = typeof body?.duration_minutes === 'number' && Number.isFinite(body.duration_minutes)
-      ? body.duration_minutes
-      : 60;
-
-    await device.setBatteryOverride(mode, { durationMinutes });
-    const snapshot = await device.getDashboardSnapshot({ maxHours: 6 });
-    return toLivePayload(snapshot);
-  },
 };
