@@ -3,6 +3,8 @@
 const Homey = require('homey');
 const {
   DEFAULT_TIMEOUT_MS,
+  computePower,
+  deriveChargingState,
   extractActiveScheduleSlot,
   extractAlarmDetail,
   extractAlarmState,
@@ -47,6 +49,7 @@ const REQUIRED_CAPABILITIES = [
   'venuspilot_days_since_balance',
   'venuspilot_tomorrow_prices',
   'venuspilot_dry_run',
+  'venuspilot_simulated',
   'alarm_generic',
   'venuspilot_alarm_detail',
 ];
@@ -192,7 +195,10 @@ class BatteryDevice extends Homey.Device {
 
     try {
       const settings = this.getSettings();
-      const options = { invertPower: Boolean(settings.invert_power) };
+      const options = {
+        invertPower: Boolean(settings.invert_power),
+        blockSimulatorEnergy: settings.block_simulator_energy !== false,
+      };
       const previousMode = this._lastKnownMode;
       const previousAlarm = this._lastKnownAlarm;
       let combinedUpdates = {};
@@ -351,16 +357,42 @@ class BatteryDevice extends Homey.Device {
     const sourceForAlarms = live.alarms ? live : status;
     const p1 = live.p1 || status.p1 || null;
     const battObj = live.battery || status.battery || {};
+    const statusBatt = status.battery || {};
     const settings = this.getSettings() || {};
-    const rawCap = Number(settings.battery_capacity_kwh);
-    const batteryCapacityKwh = Number.isFinite(rawCap) && rawCap >= 1 ? rawCap : 5.12;
+    const isSimulated = Boolean(battObj.simulated ?? statusBatt.simulated ?? this.getCapabilityValue('venuspilot_simulated'));
+
+    const rawUsableCap = isFiniteNumber(statusBatt.usable_capacity_kwh)
+      ? statusBatt.usable_capacity_kwh
+      : Number(settings.battery_capacity_kwh);
+    const usableCapacityKwh = Number.isFinite(rawUsableCap) && rawUsableCap >= 1 ? rawUsableCap : 4.7;
+
+    const rawMinSoc = isFiniteNumber(statusBatt.min_soc_pct)
+      ? statusBatt.min_soc_pct
+      : Number(settings.min_soc_pct);
+    const minSocPct = Number.isFinite(rawMinSoc) ? Math.min(50, Math.max(0, rawMinSoc)) : 12;
+
+    const rawMaxSoc = isFiniteNumber(statusBatt.max_soc_pct)
+      ? statusBatt.max_soc_pct
+      : Number(settings.max_soc_pct);
+    const maxSocPct = Number.isFinite(rawMaxSoc) ? Math.min(100, Math.max(minSocPct + 10, rawMaxSoc)) : 100;
+
     const timezone = live.timezone || status.timezone || schedule.timezone || 'Europe/Amsterdam';
     const activeMode = this.getCapabilityValue('venuspilot_mode') || live.active_mode || status.active_mode || 'HOLD';
     const overrideActive = Boolean(this.getCapabilityValue('venuspilot_override_active'));
     const override = live.override || status.override || null;
     const evCharging = Boolean(this.getCapabilityValue('venuspilot_ev_charging'));
-    const socPct = this.getCapabilityValue('measure_battery');
-    const batPowerW = this.getCapabilityValue('measure_power');
+
+    // Read live battery SoC/power directly from RAM telemetry so widgets still show simulator values
+    // even when Homey Energy capabilities are cleared to null during simulator mode.
+    const rawSoc = isFiniteNumber(battObj.soc_pct)
+      ? Math.min(100, Math.max(0, battObj.soc_pct))
+      : this.getCapabilityValue('measure_battery');
+    const socPct = isFiniteNumber(rawSoc) ? rawSoc : null;
+    const ramPowerW = computePower(battObj.ac_power_w, Boolean(settings.invert_power));
+    const batPowerW = ramPowerW !== null ? ramPowerW : this.getCapabilityValue('measure_power');
+    const chargingState = ramPowerW !== null
+      ? deriveChargingState(ramPowerW)
+      : (this.getCapabilityValue('battery_charging_state') || 'idle');
     const pvPowerW = isFiniteNumber(live.latest_pv_w) ? live.latest_pv_w : null;
     const pvCharging = typeof live.pv_charging === 'boolean'
       ? live.pv_charging
@@ -397,9 +429,10 @@ class BatteryDevice extends Homey.Device {
       available: this.getAvailable(),
       timestamp_utc: live.timestamp_utc || new Date().toISOString(),
       timezone,
+      is_simulated: isSimulated,
       dry_run: Boolean(live.dry_run ?? status.dry_run ?? this.getCapabilityValue('venuspilot_dry_run')),
       active_mode: activeMode,
-      charging_state: this.getCapabilityValue('battery_charging_state') || 'idle',
+      charging_state: chargingState,
       pv_charging: pvCharging,
       pv_charge_w: pvChargeW,
       block_pv_charge: Boolean(live.block_pv_charge ?? status.block_pv_charge),
@@ -414,7 +447,10 @@ class BatteryDevice extends Homey.Device {
       alarm_detail: extractAlarmDetail(sourceForAlarms),
       battery_configured: Boolean(battObj.configured ?? (socPct !== null)),
       battery_age_s: isFiniteNumber(battObj.age_s) ? battObj.age_s : null,
-      battery_capacity_kwh: batteryCapacityKwh,
+      battery_capacity_kwh: usableCapacityKwh,
+      usable_capacity_kwh: usableCapacityKwh,
+      min_soc_pct: minSocPct,
+      max_soc_pct: maxSocPct,
       p1_stale: Boolean(p1?.stale),
       soc_pct: socPct,
       target_soc_pct: activeSlot?.target_soc_pct ?? this.getCapabilityValue('venuspilot_target_soc'),
@@ -492,7 +528,12 @@ class BatteryDevice extends Homey.Device {
       }
     }
 
-    if (changedKeys.includes('poll_interval') || urlChanged || changedKeys.includes('invert_power')) {
+    if (
+      changedKeys.includes('poll_interval')
+      || urlChanged
+      || changedKeys.includes('invert_power')
+      || changedKeys.includes('block_simulator_energy')
+    ) {
       this.applyUpdatedSettings(newSettings);
     }
   }

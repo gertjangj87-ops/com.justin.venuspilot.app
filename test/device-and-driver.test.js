@@ -198,7 +198,11 @@ test('BatteryDevice getDashboardSnapshot awaits active poll and _destroyed guard
   assert.equal(snap.p1_power_w, 450);
   assert.equal(snap.pv_power_w, 1200);
   assert.equal(snap.home_net_load_w, 1650);
-  assert.equal(snap.battery_capacity_kwh, 5.12);
+  assert.equal(snap.battery_capacity_kwh, 4.7);
+  assert.equal(snap.usable_capacity_kwh, 4.7);
+  assert.equal(snap.min_soc_pct, 12);
+  assert.equal(snap.max_soc_pct, 100);
+  assert.equal(snap.is_simulated, false);
   assert.equal(snap.p1_stale, false);
   assert.equal(snap.pv_charging, true);
   assert.equal(snap.pv_charge_w, 850);
@@ -373,4 +377,60 @@ test('BatteryDevice setBatteryOverride awaits fresh poll and onSettings rejects 
     }),
     /API key rejected/i,
   );
+});
+
+test('BatteryDevice actively clears Homey Energy capabilities to null in simulator mode while keeping widget RAM data', async (t) => {
+  const { server, baseUrl } = await createMockServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (req.url === '/api/schedule') {
+      res.end(JSON.stringify({ slots: [] }));
+      return;
+    }
+    res.end(JSON.stringify({
+      dry_run: true,
+      active_mode: 'DISCHARGE',
+      alarms: { any_active: false },
+      battery: {
+        simulated: true,
+        soc_pct: 14,
+        ac_power_w: -800,
+        total_charge_kwh: 0.3,
+        total_discharge_kwh: 2.062,
+      },
+      p1: { power_w: 842 },
+      home_net_load_w: 842,
+    }));
+  });
+  t.after(() => server.close());
+
+  const device = new BatteryDevice();
+  device._settings = { url: baseUrl, poll_interval: 300, invert_power: false, block_simulator_energy: true };
+  device.driver = { async triggerOperatingModeChanged() {}, async triggerAlarmChanged() {} };
+
+  // Seed previously written non-null values to prove they get actively cleared to null
+  await device.addCapability('measure_battery');
+  await device.addCapability('measure_power');
+  await device.addCapability('meter_power.charged');
+  await device.addCapability('meter_power.discharged');
+  await device.setCapabilityValue('measure_battery', 50);
+  await device.setCapabilityValue('measure_power', -800);
+  await device.setCapabilityValue('meter_power.charged', 0.3);
+  await device.setCapabilityValue('meter_power.discharged', 2.062);
+
+  await device.onInit();
+  await device._activePollPromise;
+  t.after(() => device.onUninit());
+
+  assert.equal(device.getCapabilityValue('venuspilot_simulated'), true);
+  assert.equal(device.getCapabilityValue('measure_battery'), null);
+  assert.equal(device.getCapabilityValue('measure_power'), null);
+  assert.equal(device.getCapabilityValue('meter_power.charged'), null);
+  assert.equal(device.getCapabilityValue('meter_power.discharged'), null);
+
+  // Widget snapshot still receives the live simulated RAM values!
+  const snap = await device.getDashboardSnapshot({ maxHours: 12 });
+  assert.equal(snap.is_simulated, true);
+  assert.equal(snap.soc_pct, 14);
+  assert.equal(snap.battery_power_w, -800);
+  assert.equal(snap.charging_state, 'discharging');
 });

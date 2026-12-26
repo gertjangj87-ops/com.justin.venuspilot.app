@@ -29,6 +29,7 @@
     "venuspilot_days_since_balance",
     "venuspilot_tomorrow_prices",
     "venuspilot_dry_run",
+    "venuspilot_simulated",
     "alarm_generic",
     "venuspilot_alarm_detail"
   ],

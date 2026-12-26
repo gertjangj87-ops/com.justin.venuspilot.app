@@ -1,0 +1,19 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Simulator Mode",
+    "nl": "Simulatormodus"
+  },
+  "insights": true,
+  "insightsTitleTrue": {
+    "en": "Simulator mode active",
+    "nl": "Simulatormodus actief"
+  },
+  "insightsTitleFalse": {
+    "en": "Physical battery active",
+    "nl": "Fysieke accu actief"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

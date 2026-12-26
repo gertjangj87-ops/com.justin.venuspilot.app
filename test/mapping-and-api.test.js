@@ -367,6 +367,39 @@ test('postPvPower clamps negative standby Watts to 0 and rejects unknown enum mo
   await postPvPower(baseUrl, 'k', 250000);
   assert.deepEqual(bodies, [{ power_w: 0 }, { power_w: 100000 }]);
 
+  // Simulator mode with blockSimulatorEnergy=true actively clears Homey Energy capabilities to null
+  const simBlocked = mapTelemetryToCapabilities({
+    active_mode: 'DISCHARGE',
+    battery: {
+      simulated: true,
+      soc_pct: 14,
+      ac_power_w: -800,
+      total_charge_kwh: 0.3,
+      total_discharge_kwh: 2.062,
+    },
+  }, { blockSimulatorEnergy: true });
+  assert.equal(simBlocked.venuspilot_simulated, true);
+  assert.equal(simBlocked.measure_battery, null);
+  assert.equal(simBlocked.measure_power, null);
+  assert.equal(simBlocked['meter_power.charged'], null);
+  assert.equal(simBlocked['meter_power.discharged'], null);
+  assert.equal(simBlocked.battery_charging_state, 'idle');
+
+  // Simulator mode with blockSimulatorEnergy=false writes values rounded to 2 decimals
+  const simAllowed = mapTelemetryToCapabilities({
+    active_mode: 'DISCHARGE',
+    battery: {
+      simulated: true,
+      soc_pct: 14,
+      ac_power_w: -800,
+      total_charge_kwh: 0.3,
+      total_discharge_kwh: 2.062,
+    },
+  }, { blockSimulatorEnergy: false });
+  assert.equal(simAllowed.measure_battery, 14);
+  assert.equal(simAllowed.measure_power, -800);
+  assert.equal(simAllowed['meter_power.discharged'], 2.06);
+
   // Unknown future mode should be ignored instead of breaking Homey enum capability
   const mappedUnknown = mapTelemetryToCapabilities({ active_mode: 'FUTURE_MODE' });
   assert.equal('venuspilot_mode' in mappedUnknown, false);
