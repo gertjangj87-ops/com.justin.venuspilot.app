@@ -501,4 +501,6 @@ test('BatteryDevice setHomeState posts /api/state and triggers curtail_pv_change
   assert.equal(snap.curtail_pv_recommended, true);
   assert.equal(snap.marginal_energy_value_eur_kwh, 0.2984);
   assert.equal(snap.expected_solar_spill_today_kwh, 1.75);
+  assert.equal(typeof snap.snapshot_age_s, 'number');
+  assert.equal(snap.snapshot_age_s >= 0, true);
 });

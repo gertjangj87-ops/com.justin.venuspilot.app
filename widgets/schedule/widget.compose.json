@@ -4,6 +4,10 @@
     "nl": "VenusPilot Voorspelling"
   },
   "height": 376,
+  "devices": {
+    "type": "app",
+    "singular": true
+  },
   "settings": [
     {
       "id": "hours",

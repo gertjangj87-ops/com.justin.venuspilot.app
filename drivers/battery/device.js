@@ -71,6 +71,7 @@ class BatteryDevice extends Homey.Device {
     this._pendingPollDeferred = null;
     this._destroyed = false;
     this._consecutiveFailures = 0;
+    this._lastPollSuccessAt = 0;
     this._lastStatusPollAt = 0;
     this._lastSchedulePollAt = 0;
     this._lastScheduleQuarter = -1;
@@ -260,6 +261,7 @@ class BatteryDevice extends Homey.Device {
       if (this._destroyed) return;
 
       this._consecutiveFailures = 0;
+      this._lastPollSuccessAt = Date.now();
       if (!this.getAvailable()) {
         await this.setAvailable();
       }
@@ -451,9 +453,14 @@ class BatteryDevice extends Homey.Device {
       timezone,
     });
 
+    const snapshotAgeS = this._lastPollSuccessAt > 0
+      ? Math.max(0, Math.round((nowMs - this._lastPollSuccessAt) / 1000))
+      : null;
+
     return {
       deviceName: this.getName(),
       available: this.getAvailable(),
+      snapshot_age_s: snapshotAgeS,
       timestamp_utc: live.timestamp_utc || new Date().toISOString(),
       timezone,
       is_simulated: isSimulated,
