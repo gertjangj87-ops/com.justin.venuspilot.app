@@ -114,6 +114,11 @@
         animation: none;
       }
 
+      .vp-live-dot.is-offline {
+        background: var(--vp-danger);
+        animation: none;
+      }
+
       @keyframes vp-pulse {
         0%, 100% { opacity: 1; transform: scale(1); }
         50% { opacity: 0.45; transform: scale(0.85); }
@@ -206,7 +211,7 @@
       /* Animated Energy Flow Hub */
       .vp-flow-wrap {
         flex: 1;
-        min-height: 156px;
+        min-height: 136px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -368,15 +373,15 @@
       <div class="vp-top">
         <div class="vp-top-left">
           <div class="vp-badges">
-            <span class="vp-badge mode-HOLD" id="vp-mode">Hold</span>
+            <span class="vp-badge mode-HOLD" id="vp-mode">--</span>
             <span class="vp-pill is-sim" id="vp-sim" style="display:none;">SIMULATOR</span>
-            <span class="vp-pill" id="vp-pv-charge">PV-laden: --</span>
-            <span class="vp-pill" id="vp-fresh"><span class="vp-live-dot" id="vp-dot"></span><span id="vp-fresh-txt">Live</span></span>
-            <span class="vp-pill" id="vp-dry-run" style="display:none;">PROEF</span>
-            <span class="vp-pill" id="vp-away" style="display:none;">Afwezig</span>
-            <span class="vp-pill is-alarm" id="vp-curtail" style="display:none;">Zon afschakelen</span>
-            <span class="vp-pill is-ev" id="vp-ev" style="display:none;">EV</span>
-            <span class="vp-pill is-alarm" id="vp-alarm" style="display:none;">ALARM</span>
+            <span class="vp-pill" id="vp-pv-charge">--</span>
+            <span class="vp-pill" id="vp-fresh"><span class="vp-live-dot" id="vp-dot"></span><span id="vp-fresh-txt">--</span></span>
+            <span class="vp-pill" id="vp-dry-run" style="display:none;"></span>
+            <span class="vp-pill" id="vp-away" style="display:none;"></span>
+            <span class="vp-pill is-alarm" id="vp-curtail" style="display:none;"></span>
+            <span class="vp-pill is-ev" id="vp-ev" style="display:none;"></span>
+            <span class="vp-pill is-alarm" id="vp-alarm" style="display:none;"></span>
           </div>
           <div class="vp-eta" id="vp-eta"></div>
         </div>
@@ -435,6 +440,8 @@
       var C_SOLAR = '#f97316';
       var C_BATTERY = '#7e22ce';
       var C_HOME = '#ef4444';
+      var DEC_SEP = '.';
+      var HOUR_UNIT = 'h';
 
       function tr(Homey, key, fallback) {
         try {
@@ -448,18 +455,18 @@
         if (typeof val !== 'number' || !isFinite(val)) return '-- W';
         var abs = Math.abs(val);
         var sign = signed && val > 0 ? '+' : (val < 0 ? '-' : '');
-        if (abs >= 1000) return sign + (abs / 1000).toFixed(2).replace('.', ',') + ' kW';
+        if (abs >= 1000) return sign + (abs / 1000).toFixed(2).replace('.', DEC_SEP) + ' kW';
         return sign + Math.round(abs) + ' W';
       }
 
       function fmtKwh(val) {
         if (typeof val !== 'number' || !isFinite(val)) return '--';
-        return val.toFixed(1).replace('.', ',');
+        return val.toFixed(1).replace('.', DEC_SEP);
       }
 
       function fmtEur(val, digits) {
         if (typeof val !== 'number' || !isFinite(val)) return '--';
-        var fixed = Math.abs(val).toFixed(digits).replace('.', ',');
+        var fixed = Math.abs(val).toFixed(digits).replace('.', DEC_SEP);
         return val < 0 ? '€ -' + fixed : '€ ' + fixed;
       }
 
@@ -468,7 +475,7 @@
         if (m < 60) return m + 'm';
         var h = Math.floor(m / 60);
         var rem = m % 60;
-        return rem > 0 ? h + 'u ' + rem + 'm' : h + 'u';
+        return rem > 0 ? h + HOUR_UNIT + ' ' + rem + 'm' : h + HOUR_UNIT;
       }
 
       function clearNode(node) {
@@ -514,7 +521,7 @@
             return;
           }
           svg.appendChild(svgEl('path', { d: wire.d, class: 'vp-wire-bg' }));
-          var dur = flowDurationSec(wire.w);
+          var dur = data.available === false ? 0 : flowDurationSec(wire.w);
           if (dur > 0) {
             svg.appendChild(svgEl('path', {
               d: wire.d,
@@ -601,7 +608,12 @@
       }
 
       function onHomeyReady(Homey) {
+        DEC_SEP = tr(Homey, 'widget.decimal_sep', '.');
+        HOUR_UNIT = tr(Homey, 'widget.hour_unit', 'h');
+
         var settings = Homey.getSettings() || {};
+        var deviceIds = typeof Homey.getDeviceIds === 'function' ? Homey.getDeviceIds() : [];
+        var selectedDeviceId = Array.isArray(deviceIds) && deviceIds.length > 0 ? deviceIds[0] : '';
         var isCompact = settings.layout_style === 'compact';
         var rootEl = document.getElementById('vp-root');
         var flowWrap = document.getElementById('vp-flow-wrap');
@@ -630,6 +642,7 @@
           live: tr(Homey, 'widget.live', 'Live'),
           p1_live: tr(Homey, 'widget.p1_live', 'P1 Live'),
           stale: tr(Homey, 'widget.stale', 'Stale'),
+          offline: tr(Homey, 'widget.offline', 'Offline'),
           simulator: tr(Homey, 'widget.simulator', 'SIMULATOR'),
           simulated: tr(Homey, 'widget.simulated', 'Simulated'),
           sim_short: tr(Homey, 'widget.sim_short', 'Sim.'),
@@ -651,6 +664,9 @@
         document.getElementById('c-sub-home').textContent = labels.consuming;
         document.getElementById('vp-sim').textContent = labels.simulator;
         document.getElementById('vp-dry-run').textContent = tr(Homey, 'widget.dry_run', 'DRY RUN');
+        document.getElementById('vp-reason').textContent = tr(Homey, 'widget.loading', 'Loading VenusPilot...');
+        document.getElementById('vp-pv-charge').textContent = labels.pv_charging + ': --';
+        document.getElementById('vp-fresh-txt').textContent = labels.live;
         document.getElementById('tot-lbl-pv').textContent = labels.solar_pv + ' (' + labels.today_totals + ')';
         document.getElementById('tot-lbl-grid').textContent = labels.grid_p1 + ' (' + labels.today_totals + ')';
 
@@ -670,11 +686,20 @@
           document.getElementById('vp-sim').style.display = isSim ? 'inline-flex' : 'none';
           document.getElementById('vp-dry-run').style.display = (!isSim && data.dry_run) ? 'inline-flex' : 'none';
 
-          var isStale = Boolean(data.p1_stale) || (!isSim && typeof data.battery_age_s === 'number' && data.battery_age_s > 90);
-          document.getElementById('vp-dot').className = 'vp-live-dot' + (isStale ? ' is-stale' : '');
-          document.getElementById('vp-fresh-txt').textContent = isStale
-            ? labels.stale
-            : (isSim ? labels.p1_live : labels.live);
+          var isOffline = data.available === false;
+          var isSnapshotStale = typeof data.snapshot_age_s === 'number' && data.snapshot_age_s > 60;
+          var isStale = isSnapshotStale || Boolean(data.p1_stale) || (!isSim && typeof data.battery_age_s === 'number' && data.battery_age_s > 90);
+          var dotEl = document.getElementById('vp-dot');
+          if (isOffline) {
+            dotEl.className = 'vp-live-dot is-offline';
+            document.getElementById('vp-fresh-txt').textContent = labels.offline;
+          } else if (isStale) {
+            dotEl.className = 'vp-live-dot is-stale';
+            document.getElementById('vp-fresh-txt').textContent = labels.stale;
+          } else {
+            dotEl.className = 'vp-live-dot';
+            document.getElementById('vp-fresh-txt').textContent = isSim ? labels.p1_live : labels.live;
+          }
 
           // PV-laden (Ja / Nee) pill
           var pvChargeEl = document.getElementById('vp-pv-charge');
@@ -801,16 +826,25 @@
         }
 
         function refresh() {
-          Homey.api('GET', '/live')
+          var endpoint = selectedDeviceId
+            ? '/live?device_id=' + encodeURIComponent(selectedDeviceId)
+            : '/live';
+          Homey.api('GET', endpoint)
             .then(applySnapshot)
             .catch(function (err) {
               document.getElementById('vp-reason').textContent = 'Error: ' + (err && err.message ? err.message : String(err));
             });
         }
 
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) refresh();
+        });
+
         Homey.ready({ height: widgetHeight });
         refresh();
-        setInterval(refresh, 10000);
+        setInterval(function () {
+          if (!document.hidden) refresh();
+        }, 10000);
       }
     </script>
   </body>
