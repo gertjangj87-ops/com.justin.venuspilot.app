@@ -196,12 +196,7 @@ class BatteryDriver extends Homey.Driver {
         poll_interval: checked.pollInterval,
         invert_power: checked.invertPower,
       });
-      device.applyUpdatedSettings({
-        url: checked.normalizedUrl,
-        api_key: checked.apiKey,
-        poll_interval: checked.pollInterval,
-        invert_power: checked.invertPower,
-      });
+      device.applyUpdatedSettings(device.getSettings());
 
       return {
         warning: checked.warning,
