@@ -1,9 +1,19 @@
 'use strict';
 
-function getPrimaryBatteryDevice(homey) {
+function getBatteryDevice(homey, requestedDeviceId) {
   const driver = homey.drivers.getDriver('battery');
   const devices = driver ? driver.getDevices() : [];
   if (devices.length === 0) return null;
+
+  if (typeof requestedDeviceId === 'string' && requestedDeviceId.trim().length > 0) {
+    const targetId = requestedDeviceId.trim();
+    const matched = devices.find((d) => (
+      (typeof d.getId === 'function' && d.getId() === targetId)
+      || (typeof d.getData === 'function' && d.getData()?.id === targetId)
+    ));
+    if (matched) return matched;
+  }
+
   return devices.find((d) => typeof d.getAvailable === 'function' && d.getAvailable()) || devices[0];
 }
 
@@ -16,8 +26,8 @@ function toLivePayload(snapshot) {
 }
 
 module.exports = {
-  async getLive({ homey }) {
-    const device = getPrimaryBatteryDevice(homey);
+  async getLive({ homey, query }) {
+    const device = getBatteryDevice(homey, query?.device_id);
     if (!device) {
       return { configured: false };
     }

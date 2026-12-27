@@ -341,12 +341,16 @@ test('repo hygiene, pair HTML safety, and Flow trigger non-collision', () => {
     'utf8',
   );
   assert.equal(widgetHtml.includes('innerHTML'), false);
+  assert.equal(widgetHtml.includes('touch-action: pan-y'), true);
+  assert.equal(widgetHtml.includes('pointercancel'), true);
+  assert.equal(widgetHtml.includes('visibilitychange'), true);
 
   const liveWidgetHtml = fs.readFileSync(
     path.join(__dirname, '..', 'widgets', 'live', 'public', 'index.html'),
     'utf8',
   );
   assert.equal(liveWidgetHtml.includes('innerHTML'), false);
+  assert.equal(liveWidgetHtml.includes('visibilitychange'), true);
 });
 
 test('postPvPower clamps negative standby Watts to 0 and rejects unknown enum modes in telemetry', async (t) => {
@@ -433,14 +437,17 @@ test('postPvPower clamps negative standby Watts to 0 and rejects unknown enum mo
   );
 });
 
-test('both Live and Forecast widget APIs are read-only and proxy cleanly through the battery device', async () => {
+test('both Live and Forecast widget APIs are read-only and support device_id selection with fallback', async () => {
   const liveApi = require('../widgets/live/api');
   const forecastApi = require('../widgets/schedule/api');
 
-  const fakeDevice = {
+  const fakeDevice1 = {
+    getId: () => 'dev-1',
+    getData: () => ({ id: 'dev-1' }),
     getAvailable: () => true,
     async getDashboardSnapshot({ maxHours }) {
       return {
+        device_name: 'Battery 1',
         active_mode: 'HOLD',
         pv_charging: true,
         pv_charge_w: 850,
@@ -450,11 +457,27 @@ test('both Live and Forecast widget APIs are read-only and proxy cleanly through
       };
     },
   };
+  const fakeDevice2 = {
+    getId: () => 'dev-2',
+    getData: () => ({ id: 'dev-2' }),
+    getAvailable: () => true,
+    async getDashboardSnapshot({ maxHours }) {
+      return {
+        device_name: 'Battery 2',
+        active_mode: 'CHARGE',
+        pv_charging: false,
+        pv_charge_w: 0,
+        today: { charged_kwh: 1.0, discharged_kwh: 0.5, pv_kwh: 0.0, grid_import_kwh: 2.0, grid_export_kwh: 0.0, savings_eur: 0.25 },
+        maxHours,
+        slots: [{ mode: 'CHARGE' }],
+      };
+    },
+  };
   const fakeHomey = {
     drivers: {
       getDriver(id) {
         assert.equal(id, 'battery');
-        return { getDevices: () => [fakeDevice] };
+        return { getDevices: () => [fakeDevice1, fakeDevice2] };
       },
     },
   };
@@ -462,15 +485,23 @@ test('both Live and Forecast widget APIs are read-only and proxy cleanly through
   assert.equal('setOverride' in liveApi, false);
   assert.equal('setOverride' in forecastApi, false);
 
+  // Fallback to first available device when device_id is omitted
   const live = await liveApi.getLive({ homey: fakeHomey });
   assert.equal(live.configured, true);
+  assert.equal(live.device_name, 'Battery 1');
   assert.equal('slots' in live, false);
   assert.equal(live.pv_charging, true);
   assert.equal(live.pv_charge_w, 850);
   assert.equal(live.today.pv_kwh, 6.4);
 
-  const forecast = await forecastApi.getForecast({ homey: fakeHomey, query: { hours: '36' } });
+  // Explicit device_id picks the matching battery device
+  const live2 = await liveApi.getLive({ homey: fakeHomey, query: { device_id: 'dev-2' } });
+  assert.equal(live2.device_name, 'Battery 2');
+  assert.equal(live2.active_mode, 'CHARGE');
+
+  const forecast = await forecastApi.getForecast({ homey: fakeHomey, query: { hours: '36', device_id: 'dev-2' } });
   assert.equal(forecast.configured, true);
+  assert.equal(forecast.device_name, 'Battery 2');
   assert.equal(forecast.maxHours, 36);
   assert.equal(forecast.slots.length, 1);
 });

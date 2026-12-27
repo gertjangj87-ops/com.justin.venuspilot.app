@@ -98,6 +98,11 @@
         color: var(--vp-charge);
       }
 
+      .vp-pill.is-offline {
+        background: rgba(239, 68, 68, 0.16);
+        color: #ef4444;
+      }
+
       .vp-header-right {
         display: flex;
         align-items: center;
@@ -162,10 +167,31 @@
 
       .vp-headline-right {
         flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         font-weight: 700;
         color: var(--vp-text);
         white-space: nowrap;
       }
+
+      .vp-clear-btn {
+        display: none;
+        border: none;
+        background: rgba(127, 127, 127, 0.18);
+        color: var(--vp-text);
+        border-radius: 999px;
+        width: 18px;
+        height: 18px;
+        font-size: 12px;
+        line-height: 1;
+        padding: 0;
+        cursor: pointer;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .vp-clear-btn.is-visible { display: inline-flex; }
 
       .vp-legend {
         display: flex;
@@ -231,7 +257,7 @@
         border-radius: 11px;
         padding: 6px 6px 2px 6px;
         display: flex;
-        touch-action: none;
+        touch-action: pan-y;
         user-select: none;
         -webkit-user-select: none;
       }
@@ -287,15 +313,16 @@
       <div class="vp-header">
         <div class="vp-header-left">
           <span class="vp-title" id="vp-title">Forecast</span>
+          <span class="vp-pill is-offline" id="vp-offline" style="display:none;">Offline</span>
           <span class="vp-pill is-sim" id="vp-sim" style="display:none;">SIMULATOR</span>
           <span class="vp-pill" id="vp-tomorrow" style="display:none;">Tomorrow ✓</span>
           <span class="vp-pill is-bal" id="vp-bal" style="display:none;">100% Balance</span>
         </div>
         <div class="vp-header-right">
           <div class="vp-zoom" id="vp-zoom">
-            <button class="vp-zoom-btn" type="button" data-hours="12">12u</button>
-            <button class="vp-zoom-btn" type="button" data-hours="24">24u</button>
-            <button class="vp-zoom-btn" type="button" data-hours="36">36u</button>
+            <button class="vp-zoom-btn" type="button" data-hours="12" id="zoom-12">12h</button>
+            <button class="vp-zoom-btn" type="button" data-hours="24" id="zoom-24">24h</button>
+            <button class="vp-zoom-btn" type="button" data-hours="36" id="zoom-36">36h</button>
           </div>
           <button class="vp-price-btn" type="button" id="vp-price-toggle">Buy</button>
         </div>
@@ -303,7 +330,10 @@
 
       <div class="vp-headline" id="vp-headline">
         <div class="vp-headline-main" id="vp-headline-main">Loading VenusPilot...</div>
-        <div class="vp-headline-right" id="vp-headline-right"></div>
+        <div class="vp-headline-right">
+          <span id="vp-headline-price"></span>
+          <button class="vp-clear-btn" type="button" id="vp-clear-sel" aria-label="Clear">×</button>
+        </div>
       </div>
 
       <div class="vp-legend">
@@ -346,6 +376,9 @@
         chartGeom: null,
       };
 
+      var DEC_SEP = '.';
+      var HOUR_UNIT = 'h';
+
       function tr(Homey, key, fallback) {
         try {
           var val = Homey && typeof Homey.__ === 'function' ? Homey.__(key) : null;
@@ -362,13 +395,13 @@
 
       function fmtEur(val, digits) {
         if (typeof val !== 'number' || !isFinite(val)) return '--';
-        var fixed = Math.abs(val).toFixed(digits).replace('.', ',');
+        var fixed = Math.abs(val).toFixed(digits).replace('.', DEC_SEP);
         return val < 0 ? '€ -' + fixed : '€ ' + fixed;
       }
 
       function fmtWattsShort(w) {
         if (typeof w !== 'number' || !isFinite(w) || w < 10) return '0 W';
-        if (w >= 1000) return (w / 1000).toFixed(1).replace('.', ',') + ' kW';
+        if (w >= 1000) return (w / 1000).toFixed(1).replace('.', DEC_SEP) + ' kW';
         return Math.round(w) + ' W';
       }
 
@@ -471,12 +504,18 @@
       }
 
       function onHomeyReady(Homey) {
+        DEC_SEP = tr(Homey, 'widget.decimal_sep', '.');
+        HOUR_UNIT = tr(Homey, 'widget.hour_unit', 'h');
+
         var settings = Homey.getSettings() || {};
+        var deviceIds = typeof Homey.getDeviceIds === 'function' ? Homey.getDeviceIds() : [];
+        var selectedDeviceId = Array.isArray(deviceIds) && deviceIds.length > 0 ? deviceIds[0] : '';
         state.hours = Number(settings.hours) || 24;
         state.showPv = settings.show_pv_curve !== false;
 
         var labels = {
           forecast: tr(Homey, 'widget.forecast_title', 'Forecast'),
+          offline: tr(Homey, 'widget.offline', 'Offline'),
           simulator: tr(Homey, 'widget.simulator', 'SIMULATOR'),
           tomorrow: tr(Homey, 'widget.tomorrow', 'Tomorrow'),
           tomorrowOk: tr(Homey, 'widget.tomorrow_ok', 'Tomorrow ✓'),
@@ -502,9 +541,15 @@
         }
 
         document.getElementById('vp-title').textContent = labels.forecast;
+        document.getElementById('vp-offline').textContent = labels.offline;
         document.getElementById('vp-sim').textContent = labels.simulator;
         document.getElementById('vp-tomorrow').textContent = labels.tomorrowOk;
         document.getElementById('vp-bal').textContent = labels.balancing;
+        document.getElementById('zoom-12').textContent = '12' + HOUR_UNIT;
+        document.getElementById('zoom-24').textContent = '24' + HOUR_UNIT;
+        document.getElementById('zoom-36').textContent = '36' + HOUR_UNIT;
+        document.getElementById('vp-headline-main').textContent = tr(Homey, 'widget.loading', 'Loading VenusPilot...');
+        document.getElementById('vp-reason').textContent = labels.tapInspect;
         document.getElementById('leg-charge').textContent = tr(Homey, 'widget.legend_charge', 'Charge');
         document.getElementById('leg-discharge').textContent = tr(Homey, 'widget.legend_discharge', 'Discharge');
         document.getElementById('leg-export').textContent = tr(Homey, 'widget.legend_export', 'Export');
@@ -526,9 +571,12 @@
 
         function updateHeadlineAndFooter() {
           var data = state.data;
+          var priceEl = document.getElementById('vp-headline-price');
+          var clearBtn = document.getElementById('vp-clear-sel');
           if (!data || !data.configured) {
             document.getElementById('vp-headline-main').textContent = labels.noDevice;
-            document.getElementById('vp-headline-right').textContent = '';
+            priceEl.textContent = '';
+            clearBtn.classList.remove('is-visible');
             document.getElementById('vp-reason').textContent = '';
             return;
           }
@@ -542,11 +590,13 @@
             var pvTxt = typeof s.pv_pred_w === 'number' && s.pv_pred_w >= 25 ? ' · ☀ ' + fmtWattsShort(s.pv_pred_w) : '';
             var socTxt = typeof s.expected_soc_pct === 'number' ? ' · ' + Math.round(s.expected_soc_pct) + '%' : '';
             document.getElementById('vp-headline-main').textContent = timeRange + ' · ' + modeLabel(s.mode) + socTxt + pvTxt;
-            document.getElementById('vp-headline-right').textContent = fmtEur(getSlotPrice(s), 3) + '/kWh';
+            priceEl.textContent = fmtEur(getSlotPrice(s), 3) + '/kWh';
+            clearBtn.classList.add('is-visible');
             document.getElementById('vp-reason').textContent = s.reason || labels.waiting;
             return;
           }
 
+          clearBtn.classList.remove('is-visible');
           // Default plan summary (NO duplicate savings_today_eur here)
           var summaryParts = [];
           if (slots.length > 0) {
@@ -575,7 +625,7 @@
           }
 
           document.getElementById('vp-headline-main').textContent = summaryParts.length > 0 ? summaryParts.join(' · ') : labels.waiting;
-          document.getElementById('vp-headline-right').textContent = '';
+          priceEl.textContent = '';
           document.getElementById('vp-reason').textContent = data.reason || labels.tapInspect;
         }
 
@@ -612,7 +662,7 @@
           var plotW = Math.max(40, W - padL - padR);
           var plotH = Math.max(40, H - padT - padB);
           var barW = plotW / slots.length;
-          state.chartGeom = { padL: padL, plotW: plotW, count: slots.length };
+          state.chartGeom = { W: W, padL: padL, plotW: plotW, count: slots.length };
 
           var prices = slots.map(getSlotPrice);
           var minP = Math.min.apply(null, prices.concat([0]));
@@ -778,6 +828,9 @@
             return;
           }
 
+          document.getElementById('vp-offline').style.display = (data.available === false || (typeof data.snapshot_age_s === 'number' && data.snapshot_age_s > 120))
+            ? 'inline-flex'
+            : 'none';
           document.getElementById('vp-sim').style.display = data.is_simulated ? 'inline-flex' : 'none';
           document.getElementById('vp-tomorrow').style.display = data.tomorrow_available ? 'inline-flex' : 'none';
           document.getElementById('vp-bal').style.display = data.balancing_active ? 'inline-flex' : 'none';
@@ -809,7 +862,7 @@
             metaParts.push(labels.endValue + ' ' + fmtEur(data.terminal_value_eur_kwh, 2) + '/kWh');
           }
           if (typeof data.expected_solar_spill_today_kwh === 'number' && isFinite(data.expected_solar_spill_today_kwh) && data.expected_solar_spill_today_kwh > 0.1) {
-            metaParts.push(labels.spill + ' ' + data.expected_solar_spill_today_kwh.toFixed(1).replace('.', ',') + ' kWh');
+            metaParts.push(labels.spill + ' ' + data.expected_solar_spill_today_kwh.toFixed(1).replace('.', DEC_SEP) + ' kWh');
           }
           if (typeof data.measured_rte_pct === 'number' && isFinite(data.measured_rte_pct)) {
             metaParts.push('RTE ' + Math.round(data.measured_rte_pct) + '%');
@@ -824,7 +877,11 @@
         }
 
         function refresh() {
-          Homey.api('GET', '/forecast?hours=' + encodeURIComponent(state.hours))
+          var endpoint = '/forecast?hours=' + encodeURIComponent(state.hours);
+          if (selectedDeviceId) {
+            endpoint += '&device_id=' + encodeURIComponent(selectedDeviceId);
+          }
+          Homey.api('GET', endpoint)
             .then(applySnapshot)
             .catch(function (err) {
               document.getElementById('vp-headline-main').textContent = 'Error: ' + (err && err.message ? err.message : String(err));
@@ -859,7 +916,7 @@
           var rect = document.getElementById('vp-chart').getBoundingClientRect();
           if (!rect.width) return;
           var relX = clientX - rect.left;
-          var svgX = (relX / rect.width) * (state.chartGeom.padL + state.chartGeom.plotW + 32);
+          var svgX = (relX / rect.width) * state.chartGeom.W;
           var ratio = (svgX - state.chartGeom.padL) / state.chartGeom.plotW;
           var idx = Math.max(0, Math.min(state.chartGeom.count - 1, Math.floor(ratio * state.chartGeom.count)));
           if (idx !== state.selectedIdx) {
@@ -872,6 +929,13 @@
           }
         }
 
+        function clearSelection() {
+          if (state.selectedIdx === -1) return;
+          state.selectedIdx = -1;
+          updateHeadlineAndFooter();
+          renderChart();
+        }
+
         chartWrap.addEventListener('pointerdown', function (e) {
           scrubbing = true;
           scrubAtClientX(e.clientX);
@@ -882,10 +946,17 @@
         window.addEventListener('pointerup', function () {
           scrubbing = false;
         });
-        chartWrap.addEventListener('dblclick', function () {
-          state.selectedIdx = -1;
-          updateHeadlineAndFooter();
-          renderChart();
+        window.addEventListener('pointercancel', function () {
+          scrubbing = false;
+        });
+        document.getElementById('vp-clear-sel').addEventListener('click', function () {
+          haptic(Homey);
+          clearSelection();
+        });
+        chartWrap.addEventListener('dblclick', clearSelection);
+
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) refresh();
         });
 
         if (typeof ResizeObserver === 'function') {
@@ -897,7 +968,9 @@
 
         Homey.ready({ height: 376 });
         refresh();
-        setInterval(refresh, 60000);
+        setInterval(function () {
+          if (!document.hidden) refresh();
+        }, 60000);
       }
     </script>
   </body>

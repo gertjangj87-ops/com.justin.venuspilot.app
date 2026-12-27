@@ -4,6 +4,10 @@
     "nl": "VenusPilot Actueel"
   },
   "height": 356,
+  "devices": {
+    "type": "app",
+    "singular": true
+  },
   "settings": [
     {
       "id": "layout_style",
