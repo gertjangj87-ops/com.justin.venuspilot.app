@@ -77,5 +77,10 @@
     "waiting": "Wachten op VenusPilot-schema...",
     "dry_run": "PROEF",
     "ev_active": "EV"
+  },
+  "errors": {
+    "ev_override_blocked": "Batterijmodus kan niet worden gewijzigd tijdens EV-laden (gebruik de Flow-kaart met 'Forceer' om dit te omzeilen).",
+    "invalid_soc_range": "Minimale SoC moet lager zijn dan Maximale SoC.",
+    "api_key_required": "API-key mag niet leeg zijn zolang VenusPilot authenticatie vereist (WEBHOOK_SECRET ingesteld of Live-modus actief)."
   }
 }

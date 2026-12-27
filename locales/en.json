@@ -77,5 +77,10 @@
     "waiting": "Waiting for VenusPilot schedule...",
     "dry_run": "DRY RUN",
     "ev_active": "EV"
+  },
+  "errors": {
+    "ev_override_blocked": "Cannot change battery mode while EV charging is active (use the Flow card with Force enabled to bypass).",
+    "invalid_soc_range": "Minimum SoC must be strictly lower than Maximum SoC.",
+    "api_key_required": "API key cannot be empty while VenusPilot requires authentication (WEBHOOK_SECRET configured or Live Mode active)."
   }
 }

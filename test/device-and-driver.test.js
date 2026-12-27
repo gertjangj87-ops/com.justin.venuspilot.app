@@ -504,3 +504,88 @@ test('BatteryDevice setHomeState posts /api/state and triggers curtail_pv_change
   assert.equal(typeof snap.snapshot_age_s, 'number');
   assert.equal(snap.snapshot_age_s >= 0, true);
 });
+
+test('BatteryDevice validates SoC range, empty API key when required, and translates HTTP 409 on picker override', async (t) => {
+  const { server, baseUrl } = await createMockServer((req, res) => {
+    if (req.url === '/api/override' && req.method === 'POST') {
+      res.writeHead(409, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ detail: 'EV charging active' }));
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (req.url === '/api/schedule') {
+      res.end(JSON.stringify({ slots: [] }));
+      return;
+    }
+    res.end(JSON.stringify({
+      dry_run: false,
+      webhook_secret_configured: true,
+      active_mode: 'EV_PAUSE',
+      ev_charging: true,
+      alarms: { any_active: false },
+      battery: { soc_pct: 55, ac_power_w: 0 },
+    }));
+  });
+  t.after(() => server.close());
+
+  const device = new BatteryDevice();
+  device._settings = { url: baseUrl, api_key: 'secret', poll_interval: 300, min_soc_pct: 12, max_soc_pct: 100 };
+  device.driver = { async triggerOperatingModeChanged() {}, async triggerAlarmChanged() {}, async triggerCurtailPvChanged() {} };
+
+  await device.onInit();
+  await device._activePollPromise;
+  t.after(() => device.onUninit());
+
+  // APP-M1: reject min_soc_pct >= max_soc_pct
+  await assert.rejects(
+    () => device.onSettings({
+      newSettings: { ...device._settings, min_soc_pct: 80, max_soc_pct: 80 },
+      changedKeys: ['min_soc_pct', 'max_soc_pct'],
+    }),
+    /Minimum SoC must be strictly lower/i,
+  );
+
+  // APP-M1: reject clearing api_key when backend requires auth
+  await assert.rejects(
+    () => device.onSettings({
+      newSettings: { ...device._settings, api_key: '' },
+      changedKeys: ['api_key'],
+    }),
+    /API key cannot be empty/i,
+  );
+
+  // APP-L3: picker translates HTTP 409 into friendly EV-guard error
+  const pickerListener = device._listeners.get('venuspilot_override_mode');
+  assert.equal(typeof pickerListener, 'function');
+  await assert.rejects(
+    () => pickerListener('DISCHARGE'),
+    /EV charging is active/i,
+  );
+});
+
+test('BatteryDriver.onRepair preserves existing device settings when applying updates', async (t) => {
+  const { server, baseUrl } = await createMockServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ dry_run: true, active_mode: 'HOLD' }));
+  });
+  t.after(() => server.close());
+
+  const driver = new BatteryDriver();
+  const handlers = new Map();
+  const fakeSession = { setHandler: (name, fn) => handlers.set(name, fn) };
+  let appliedSettings = null;
+  const fakeDevice = {
+    _settings: { url: 'http://old:8080', api_key: '', poll_interval: 10, invert_power: false, block_simulator_energy: true },
+    getSettings() { return this._settings; },
+    async setSettings(patch) { this._settings = { ...this._settings, ...patch }; },
+    applyUpdatedSettings(s) { appliedSettings = s; },
+  };
+
+  await driver.onRepair(fakeSession, fakeDevice);
+  const testHandler = handlers.get('test_connection');
+  await testHandler({ url: baseUrl, api_key: '', poll_interval: 15, invert_power: false });
+
+  assert.equal(appliedSettings.url, baseUrl);
+  assert.equal(appliedSettings.poll_interval, 15);
+  assert.equal(appliedSettings.block_simulator_energy, true);
+});

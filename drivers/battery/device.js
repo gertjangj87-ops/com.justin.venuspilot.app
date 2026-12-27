@@ -88,7 +88,16 @@ class BatteryDevice extends Homey.Device {
     this._lastKnownCurtailPv = this.getCapabilityValue('venuspilot_curtail_pv');
 
     this.registerCapabilityListener('venuspilot_override_mode', async (mode) => {
-      await this.setBatteryOverride(mode, {});
+      try {
+        await this.setBatteryOverride(mode, {});
+      } catch (err) {
+        if (err?.statusCode === 409) {
+          const msg = this.homey.__?.('errors.ev_override_blocked')
+            || 'Cannot change battery mode while EV charging is active (use the Flow card with Force enabled to bypass).';
+          throw new Error(msg);
+        }
+        throw err;
+      }
     });
 
     this._startPolling();
@@ -563,9 +572,18 @@ class BatteryDevice extends Homey.Device {
     const urlChanged = changedKeys.includes('url');
     const keyChanged = changedKeys.includes('api_key');
 
+    const minSoc = Number(newSettings.min_soc_pct);
+    const maxSoc = Number(newSettings.max_soc_pct);
+    if (Number.isFinite(minSoc) && Number.isFinite(maxSoc) && minSoc >= maxSoc) {
+      const msg = this.homey.__?.('errors.invalid_soc_range')
+        || 'Minimum SoC must be strictly lower than Maximum SoC.';
+      throw new Error(msg);
+    }
+
+    let fetchedStatus = null;
     if (urlChanged) {
       const normalized = normalizeBaseUrl(newSettings.url);
-      await getStatus(normalized, DEFAULT_TIMEOUT_MS);
+      fetchedStatus = await getStatus(normalized, DEFAULT_TIMEOUT_MS);
     }
 
     if (urlChanged || keyChanged) {
@@ -580,6 +598,13 @@ class BatteryDevice extends Homey.Device {
           }
           throw err;
         }
+      } else {
+        const statusRef = fetchedStatus || this._latestStatus || null;
+        if (statusRef && (statusRef.webhook_secret_configured === true || statusRef.dry_run === false)) {
+          const msg = this.homey.__?.('errors.api_key_required')
+            || 'API key cannot be empty while VenusPilot requires authentication (WEBHOOK_SECRET configured or Live Mode active).';
+          throw new Error(msg);
+        }
       }
     }
 
@@ -588,6 +613,9 @@ class BatteryDevice extends Homey.Device {
       || urlChanged
       || changedKeys.includes('invert_power')
       || changedKeys.includes('block_simulator_energy')
+      || changedKeys.includes('battery_capacity_kwh')
+      || changedKeys.includes('min_soc_pct')
+      || changedKeys.includes('max_soc_pct')
     ) {
       this.applyUpdatedSettings(newSettings);
     }
