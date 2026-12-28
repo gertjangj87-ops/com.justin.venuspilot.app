@@ -76,7 +76,9 @@
     "no_slots": "Nog geen voorspelling beschikbaar",
     "waiting": "Wachten op VenusPilot-schema...",
     "dry_run": "PROEF",
-    "ev_active": "EV"
+    "ev_active": "EV",
+    "chg_short": "Laad",
+    "dis_short": "Ontl"
   },
   "errors": {
     "ev_override_blocked": "Batterijmodus kan niet worden gewijzigd tijdens EV-laden (gebruik de Flow-kaart met 'Forceer' om dit te omzeilen).",

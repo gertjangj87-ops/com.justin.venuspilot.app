@@ -12,6 +12,8 @@ const {
   deriveChargingState,
   extractAlarmState,
   extractAlarmDetail,
+  extractBatteryLimits,
+  formatPowerLimits,
   extractActiveScheduleSlot,
   resolveEffectiveReason,
   mapTelemetryToCapabilities,
@@ -545,4 +547,49 @@ test('postHomeState and rc.14 status/live fields map cleanly and validate enum v
 
   const unknownState = mapTelemetryToCapabilities({ home_state: 'invalid_state' });
   assert.equal('venuspilot_home_state' in unknownState, false);
+});
+
+test('rc.20 battery 2-tier power limits extract and format accurately with < rc.20 fallback', () => {
+  // 2-tier charge + 1-tier discharge (low_tier_w >= max_discharge_w)
+  const mixed = {
+    max_charge_w: 2500,
+    max_discharge_w: 1200,
+    charge_low_tier_w: 1500,
+    charge_high_tier_rte_penalty: 0.03,
+    discharge_low_tier_w: 1500,
+    discharge_high_tier_rte_penalty: 0.03,
+  };
+  assert.equal(formatPowerLimits(mixed), 'Chg 1500/2500W (-3%) · Dis 1200W');
+  assert.equal(formatPowerLimits(mixed, { chg: 'Laad', dis: 'Ontl' }), 'Laad 1500/2500W (-3%) · Ontl 1200W');
+
+  // 1-tier when penalty === 0
+  assert.equal(
+    formatPowerLimits({
+      max_charge_w: 2500,
+      max_discharge_w: 2500,
+      charge_low_tier_w: 1500,
+      charge_high_tier_rte_penalty: 0,
+      discharge_low_tier_w: 1500,
+      discharge_high_tier_rte_penalty: 0,
+    }),
+    'Chg 2500W · Dis 2500W',
+  );
+
+  // 2-tier both directions
+  assert.equal(
+    formatPowerLimits({
+      max_charge_w: 2500,
+      max_discharge_w: 2500,
+      charge_low_tier_w: 1500,
+      charge_high_tier_rte_penalty: 0.03,
+      discharge_low_tier_w: 1500,
+      discharge_high_tier_rte_penalty: 0.04,
+    }),
+    'Chg 1500/2500W (-3%) · Dis 1500/2500W (-4%)',
+  );
+
+  // Older backend (< rc.20) omits max_charge_w / max_discharge_w
+  assert.equal(extractBatteryLimits({ soc_pct: 50 }), null);
+  assert.equal(formatPowerLimits({ soc_pct: 50 }), null);
+  assert.equal(formatPowerLimits(null), null);
 });

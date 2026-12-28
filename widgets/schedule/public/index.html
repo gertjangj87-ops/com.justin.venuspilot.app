@@ -534,7 +534,31 @@
           noDevice: tr(Homey, 'widget.no_device', 'Pair a VenusPilot Battery device first.'),
           noSlots: tr(Homey, 'widget.no_slots', 'No forecast slots available yet'),
           waiting: tr(Homey, 'widget.waiting', 'Waiting for VenusPilot schedule...'),
+          chgShort: tr(Homey, 'widget.chg_short', 'Chg'),
+          disShort: tr(Homey, 'widget.dis_short', 'Dis'),
         };
+
+        function formatDirectionLimit(maxW, lowTierW, penalty) {
+          if (typeof maxW !== 'number' || !isFinite(maxW) || maxW <= 0) return null;
+          var rMax = Math.round(maxW);
+          if (
+            typeof penalty === 'number' && isFinite(penalty) && penalty > 0
+            && typeof lowTierW === 'number' && isFinite(lowTierW) && lowTierW > 0 && lowTierW < maxW
+          ) {
+            return Math.round(lowTierW) + '/' + rMax + 'W (-' + Math.round(penalty * 100) + '%)';
+          }
+          return rMax + 'W';
+        }
+
+        function formatLimitsBadge(lim) {
+          if (!lim || typeof lim !== 'object') return '';
+          var parts = [];
+          var c = formatDirectionLimit(lim.max_charge_w, lim.charge_low_tier_w, lim.charge_high_tier_rte_penalty);
+          if (c) parts.push(labels.chgShort + ' ' + c);
+          var d = formatDirectionLimit(lim.max_discharge_w, lim.discharge_low_tier_w, lim.discharge_high_tier_rte_penalty);
+          if (d) parts.push(labels.disShort + ' ' + d);
+          return parts.join(' · ');
+        }
 
         function modeLabel(mode) {
           return tr(Homey, 'widget.mode_' + mode, mode || 'HOLD');
@@ -587,9 +611,15 @@
           if (state.selectedIdx >= 0 && state.selectedIdx < slots.length) {
             var s = slots[state.selectedIdx];
             var timeRange = fmtTime(s.start_utc, tz) + '–' + fmtTime(s.end_utc, tz);
+            var powerTxt = '';
+            if (s.mode === 'CHARGE' && typeof s.target_charge_w === 'number' && isFinite(s.target_charge_w) && s.target_charge_w > 0) {
+              powerTxt = ' @ ' + Math.round(s.target_charge_w) + 'W';
+            } else if (s.mode === 'EXPORT' && typeof s.target_discharge_w === 'number' && isFinite(s.target_discharge_w) && s.target_discharge_w > 0) {
+              powerTxt = ' @ ' + Math.round(s.target_discharge_w) + 'W';
+            }
             var pvTxt = typeof s.pv_pred_w === 'number' && s.pv_pred_w >= 25 ? ' · ☀ ' + fmtWattsShort(s.pv_pred_w) : '';
             var socTxt = typeof s.expected_soc_pct === 'number' ? ' · ' + Math.round(s.expected_soc_pct) + '%' : '';
-            document.getElementById('vp-headline-main').textContent = timeRange + ' · ' + modeLabel(s.mode) + socTxt + pvTxt;
+            document.getElementById('vp-headline-main').textContent = timeRange + ' · ' + modeLabel(s.mode) + powerTxt + socTxt + pvTxt;
             priceEl.textContent = fmtEur(getSlotPrice(s), 3) + '/kWh';
             clearBtn.classList.add('is-visible');
             document.getElementById('vp-reason').textContent = s.reason || labels.waiting;
@@ -866,6 +896,10 @@
           }
           if (typeof data.measured_rte_pct === 'number' && isFinite(data.measured_rte_pct)) {
             metaParts.push('RTE ' + Math.round(data.measured_rte_pct) + '%');
+          }
+          var limTxt = formatLimitsBadge(data.battery_limits);
+          if (limTxt) {
+            metaParts.push(limTxt);
           }
           document.getElementById('vp-meta').textContent = metaParts.join(' · ');
 
