@@ -76,7 +76,9 @@
     "no_slots": "No forecast slots available yet",
     "waiting": "Waiting for VenusPilot schedule...",
     "dry_run": "DRY RUN",
-    "ev_active": "EV"
+    "ev_active": "EV",
+    "chg_short": "Chg",
+    "dis_short": "Dis"
   },
   "errors": {
     "ev_override_blocked": "Cannot change battery mode while EV charging is active (use the Flow card with Force enabled to bypass).",
