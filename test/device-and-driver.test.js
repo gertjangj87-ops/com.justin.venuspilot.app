@@ -589,3 +589,47 @@ test('BatteryDriver.onRepair preserves existing device settings when applying up
   assert.equal(appliedSettings.poll_interval, 15);
   assert.equal(appliedSettings.block_simulator_energy, true);
 });
+
+test('BatteryDevice.getDashboardSnapshot exposes rc.20 battery_limits when present', async (t) => {
+  const { server, baseUrl } = await createMockServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (req.url === '/api/schedule') {
+      res.end(JSON.stringify({ slots: [] }));
+      return;
+    }
+    res.end(JSON.stringify({
+      dry_run: true,
+      active_mode: 'HOLD',
+      alarms: { any_active: false },
+      battery: {
+        soc_pct: 60,
+        ac_power_w: 0,
+        max_charge_w: 2500,
+        max_discharge_w: 1200,
+        charge_low_tier_w: 1500,
+        charge_high_tier_rte_penalty: 0.03,
+        discharge_low_tier_w: 1500,
+        discharge_high_tier_rte_penalty: 0.03,
+      },
+    }));
+  });
+  t.after(() => server.close());
+
+  const device = new BatteryDevice();
+  device._settings = { url: baseUrl, poll_interval: 300 };
+  device.driver = { async triggerOperatingModeChanged() {}, async triggerAlarmChanged() {}, async triggerCurtailPvChanged() {} };
+
+  await device.onInit();
+  await device._activePollPromise;
+  t.after(() => device.onUninit());
+
+  const snap = await device.getDashboardSnapshot({ maxHours: 12 });
+  assert.deepEqual(snap.battery_limits, {
+    max_charge_w: 2500,
+    max_discharge_w: 1200,
+    charge_low_tier_w: 1500,
+    charge_high_tier_rte_penalty: 0.03,
+    discharge_low_tier_w: 1500,
+    discharge_high_tier_rte_penalty: 0.03,
+  });
+});

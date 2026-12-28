@@ -8,6 +8,7 @@ const {
   extractActiveScheduleSlot,
   extractAlarmDetail,
   extractAlarmState,
+  extractBatteryLimits,
   getLive,
   getSchedule,
   getStatus,
@@ -396,6 +397,10 @@ class BatteryDevice extends Homey.Device {
     const p1 = live.p1 || status.p1 || null;
     const battObj = live.battery || status.battery || {};
     const statusBatt = status.battery || {};
+    const schedBatt = schedule.battery || {};
+    const batteryLimits = extractBatteryLimits(live.battery)
+      || extractBatteryLimits(statusBatt)
+      || extractBatteryLimits(schedBatt);
     const settings = this.getSettings() || {};
     const isSimulated = Boolean(battObj.simulated ?? statusBatt.simulated ?? this.getCapabilityValue('venuspilot_simulated'));
 
@@ -509,6 +514,7 @@ class BatteryDevice extends Homey.Device {
       usable_capacity_kwh: usableCapacityKwh,
       min_soc_pct: minSocPct,
       max_soc_pct: maxSocPct,
+      battery_limits: batteryLimits,
       p1_stale: Boolean(p1?.stale),
       soc_pct: socPct,
       target_soc_pct: activeSlot?.target_soc_pct ?? this.getCapabilityValue('venuspilot_target_soc'),

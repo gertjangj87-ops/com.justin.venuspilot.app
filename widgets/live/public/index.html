@@ -355,6 +355,13 @@
         text-overflow: ellipsis;
       }
 
+      .vp-footer {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
       .vp-reason {
         font-size: 10.5px;
         line-height: 1.3;
@@ -363,6 +370,21 @@
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+
+      .vp-limits {
+        font-size: 9.5px;
+        font-weight: 700;
+        color: var(--vp-muted);
+        background: var(--vp-card-bg);
+        border: 1px solid var(--vp-border);
+        border-radius: 999px;
+        padding: 1px 7px;
+        white-space: nowrap;
+        flex: 0 0 auto;
+        font-variant-numeric: tabular-nums;
       }
 
       .is-hidden { display: none !important; }
@@ -432,7 +454,10 @@
         </div>
       </div>
 
-      <div class="vp-reason" id="vp-reason">Loading VenusPilot...</div>
+      <div class="vp-footer">
+        <div class="vp-reason" id="vp-reason">Loading VenusPilot...</div>
+        <span class="vp-limits" id="vp-limits" style="display:none;"></span>
+      </div>
     </div>
 
     <script type="text/javascript">
@@ -654,7 +679,31 @@
           eta_empty: tr(Homey, 'widget.eta_empty', 'Empty'),
           buy: tr(Homey, 'widget.buy', 'Buy'),
           sell: tr(Homey, 'widget.sell', 'Export'),
+          chgShort: tr(Homey, 'widget.chg_short', 'Chg'),
+          disShort: tr(Homey, 'widget.dis_short', 'Dis'),
         };
+
+        function formatDirectionLimit(maxW, lowTierW, penalty) {
+          if (typeof maxW !== 'number' || !isFinite(maxW) || maxW <= 0) return null;
+          var rMax = Math.round(maxW);
+          if (
+            typeof penalty === 'number' && isFinite(penalty) && penalty > 0
+            && typeof lowTierW === 'number' && isFinite(lowTierW) && lowTierW > 0 && lowTierW < maxW
+          ) {
+            return Math.round(lowTierW) + '/' + rMax + 'W (-' + Math.round(penalty * 100) + '%)';
+          }
+          return rMax + 'W';
+        }
+
+        function formatLimitsBadge(lim) {
+          if (!lim || typeof lim !== 'object') return '';
+          var parts = [];
+          var c = formatDirectionLimit(lim.max_charge_w, lim.charge_low_tier_w, lim.charge_high_tier_rte_penalty);
+          if (c) parts.push(labels.chgShort + ' ' + c);
+          var d = formatDirectionLimit(lim.max_discharge_w, lim.discharge_low_tier_w, lim.discharge_high_tier_rte_penalty);
+          if (d) parts.push(labels.disShort + ' ' + d);
+          return parts.join(' · ');
+        }
 
         document.getElementById('c-lbl-bat').textContent = labels.battery;
         document.getElementById('c-lbl-p1').textContent = labels.grid_p1;
@@ -823,6 +872,15 @@
           }
 
           document.getElementById('vp-reason').textContent = data.reason || tr(Homey, 'widget.waiting', 'Waiting for VenusPilot schedule...');
+
+          var limEl = document.getElementById('vp-limits');
+          var limTxt = formatLimitsBadge(data.battery_limits);
+          if (limTxt) {
+            limEl.textContent = limTxt;
+            limEl.style.display = 'inline-flex';
+          } else {
+            limEl.style.display = 'none';
+          }
         }
 
         function refresh() {
