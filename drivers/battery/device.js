@@ -368,7 +368,7 @@ class BatteryDevice extends Homey.Device {
     const activeSlot = extractActiveScheduleSlot(schedule, nowMs);
     const allSlots = Array.isArray(schedule.slots) ? schedule.slots : [];
 
-    const clampedHours = Math.min(36, Math.max(6, Number(maxHours) || 24));
+    const clampedHours = Math.min(48, Math.max(6, Number(maxHours) || 24));
     const maxSlots = clampedHours * 4;
     const futureOrCurrent = allSlots.filter((slot) => {
       const endMs = Date.parse(slot?.end_utc);
@@ -390,6 +390,7 @@ class BatteryDevice extends Homey.Device {
         marginal_energy_value_eur_kwh: slot.marginal_energy_value_eur_kwh,
         pv_pred_w: slot.pv_pred_w,
         base_load_w: slot.base_load_w,
+        is_predicted: Boolean(slot.is_predicted),
         reason: slot.reason,
       }));
 
@@ -534,6 +535,12 @@ class BatteryDevice extends Homey.Device {
         : null,
       reason,
       tomorrow_available: Boolean(this.getCapabilityValue('venuspilot_tomorrow_prices')),
+      horizon_quarters: isFiniteNumber(schedule.horizon_quarters)
+        ? Math.max(0, Math.round(schedule.horizon_quarters))
+        : allSlots.length,
+      predicted_quarters: isFiniteNumber(schedule.predicted_quarters)
+        ? Math.max(0, Math.round(schedule.predicted_quarters))
+        : 0,
       measured_rte_pct: this.getCapabilityValue('venuspilot_measured_rte'),
       days_since_balance: this.getCapabilityValue('venuspilot_days_since_balance'),
       slots: visibleSlots,

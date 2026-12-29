@@ -633,3 +633,58 @@ test('BatteryDevice.getDashboardSnapshot exposes rc.20 battery_limits when prese
     discharge_high_tier_rte_penalty: 0.03,
   });
 });
+
+test('BatteryDevice.getDashboardSnapshot slices 72h schedules cleanly and maps rc.24+ is_predicted flags', async (t) => {
+  const now = Date.now();
+  const slots288 = Array.from({ length: 288 }, (_, i) => ({
+    start_utc: new Date(now + i * 15 * 60 * 1000).toISOString(),
+    end_utc: new Date(now + (i + 1) * 15 * 60 * 1000).toISOString(),
+    mode: i >= 55 ? 'CHARGE' : 'HOLD',
+    expected_soc_pct: 50,
+    price_buy_eur: 0.22,
+    price_sell_eur: 0.11,
+    is_predicted: i >= 55,
+    reason: 'Test slot',
+  }));
+
+  const { server, baseUrl } = await createMockServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (req.url === '/api/schedule') {
+      res.end(JSON.stringify({
+        horizon_quarters: 288,
+        predicted_quarters: 233,
+        tomorrow_available: false,
+        slots: slots288,
+      }));
+      return;
+    }
+    res.end(JSON.stringify({
+      dry_run: true,
+      active_mode: 'HOLD',
+      alarms: { any_active: false },
+      battery: { soc_pct: 50, ac_power_w: 0 },
+    }));
+  });
+  t.after(() => server.close());
+
+  const device = new BatteryDevice();
+  device._settings = { url: baseUrl, poll_interval: 300 };
+  device.driver = { async triggerOperatingModeChanged() {}, async triggerAlarmChanged() {}, async triggerCurtailPvChanged() {} };
+
+  await device.onInit();
+  await device._activePollPromise;
+  t.after(() => device.onUninit());
+
+  // Default 24h slices 288 slots to 96 quarters
+  const snap24 = await device.getDashboardSnapshot({ maxHours: 24 });
+  assert.equal(snap24.horizon_quarters, 288);
+  assert.equal(snap24.predicted_quarters, 233);
+  assert.equal(snap24.slots.length, 96);
+  assert.equal(snap24.slots[0].is_predicted, false);
+  assert.equal(snap24.slots[54].is_predicted, false);
+  assert.equal(snap24.slots[55].is_predicted, true);
+
+  // 48h slices to 192 quarters; >48h clamps to 48h (192)
+  const snap48 = await device.getDashboardSnapshot({ maxHours: 72 });
+  assert.equal(snap48.slots.length, 192);
+});
