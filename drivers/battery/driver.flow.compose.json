@@ -517,9 +517,50 @@
             "nl": "Vangnetduur in uren (optioneel, genegeerd bij Thuis)"
           },
           "placeholder": {
-            "en": "48",
-            "nl": "48"
+            "en": "36",
+            "nl": "36"
           }
+        }
+      ]
+    },
+    {
+      "id": "report_house_presence",
+      "title": {
+        "en": "Report house presence (Auto-Away)",
+        "nl": "Meld aanwezigheid in huis (Auto-Away)"
+      },
+      "titleFormatted": {
+        "en": "Report house presence: [[presence]] (Auto-Away)",
+        "nl": "Meld aanwezigheid in huis: [[presence]] (Auto-Away)"
+      },
+      "hint": {
+        "en": "Connect to Homey's 'Last person left' and 'First person came home' triggers. Ignores short absences; switches VenusPilot to Away only after an unoccupied night (01:00–06:00) or ≥18h away, repeats a 36h TTL heartbeat every 24h, and returns to Home immediately upon arrival.",
+        "nl": "Koppel aan Homey's 'Laatste persoon is weggegaan' en 'Eerste persoon is thuisgekomen'. Negeert korte afwezigheid; zet VenusPilot pas op Afwezig na een lege nacht (01:00–06:00) of ≥18u weg, herhaalt elke 24u een 36u TTL-heartbeat en gaat direct terug naar Thuis bij thuiskomst."
+      },
+      "args": [
+        {
+          "type": "dropdown",
+          "name": "presence",
+          "title": {
+            "en": "House presence",
+            "nl": "Aanwezigheid in huis"
+          },
+          "values": [
+            {
+              "id": "everyone_away",
+              "label": {
+                "en": "Everyone left",
+                "nl": "Iedereen weg"
+              }
+            },
+            {
+              "id": "someone_home",
+              "label": {
+                "en": "Someone came home",
+                "nl": "Iemand thuis"
+              }
+            }
+          ]
         }
       ]
     }

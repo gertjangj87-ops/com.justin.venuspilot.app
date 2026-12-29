@@ -1,6 +1,6 @@
 {
   "name": "com.justin.venuspilot.app",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Minimalist Homey SDK 3 app for VenusPilot home battery integration via local HTTP REST API",
   "main": "app.js",
   "private": true,

@@ -25,9 +25,19 @@ const {
   verifyApiKey,
 } = require('../../lib/venuspilot-api');
 
+const {
+  evaluateAutoAway,
+  handleHousePresenceEvent,
+  markAutoAwaySent,
+  resolveAutoAwayConfig,
+  sanitizeAutoAwayState,
+} = require('../../lib/auto-away');
+
 const MAX_CONSECUTIVE_FAILURES = 3;
 const STATUS_POLL_INTERVAL_MS = 60 * 1000;
 const SCHEDULE_POLL_INTERVAL_MS = 5 * 60 * 1000;
+const AUTO_AWAY_TICK_INTERVAL_MS = 60 * 1000;
+const AUTO_AWAY_STORE_KEY = 'auto_away_state';
 const QUARTER_HOUR_MS = 15 * 60 * 1000;
 const PLANNER_QUARTER_OFFSET_MS = 7 * 1000;
 
@@ -65,7 +75,9 @@ class BatteryDevice extends Homey.Device {
   async onInit() {
     this._pollTimer = null;
     this._settingsPollTimer = null;
+    this._autoAwayTimer = null;
     this._isPolling = false;
+    this._isEvaluatingAutoAway = false;
     this._activePollPromise = null;
     this._pendingPoll = false;
     this._pendingFullPoll = false;
@@ -81,6 +93,9 @@ class BatteryDevice extends Homey.Device {
     this._latestLive = null;
     this._latestStatus = null;
     this._latestSchedule = null;
+    this._autoAwayState = sanitizeAutoAwayState(
+      typeof this.getStoreValue === 'function' ? this.getStoreValue(AUTO_AWAY_STORE_KEY) : null,
+    );
 
     await this._ensureCapabilities();
 
@@ -129,6 +144,10 @@ class BatteryDevice extends Homey.Device {
       this.homey.clearTimeout(this._settingsPollTimer);
       this._settingsPollTimer = null;
     }
+    if (this._autoAwayTimer) {
+      this.homey.clearInterval(this._autoAwayTimer);
+      this._autoAwayTimer = null;
+    }
   }
 
   _startPolling(settings = this.getSettings()) {
@@ -138,6 +157,9 @@ class BatteryDevice extends Homey.Device {
     this._pollTimer = this.homey.setInterval(() => {
       this.poll().catch((err) => this.error('Scheduled poll failed:', err.message));
     }, intervalMs);
+    this._autoAwayTimer = this.homey.setInterval(() => {
+      this.evaluateAutoAwayState().catch((err) => this.error('Auto-away check failed:', err.message));
+    }, AUTO_AWAY_TICK_INTERVAL_MS);
   }
 
   async _safeSetCapability(capabilityId, value) {
@@ -570,6 +592,85 @@ class BatteryDevice extends Homey.Device {
     await this.poll({ forceFull: true }).catch((err) => this.error('Post-state poll failed:', err.message));
   }
 
+  _getEffectiveTimezone() {
+    return this._latestLive?.timezone
+      || this._latestStatus?.timezone
+      || this._latestSchedule?.timezone
+      || 'Europe/Amsterdam';
+  }
+
+  async _persistAutoAwayState(nextState) {
+    this._autoAwayState = nextState;
+    if (typeof this.setStoreValue === 'function' && !this._destroyed) {
+      try {
+        await this.setStoreValue(AUTO_AWAY_STORE_KEY, nextState);
+      } catch (err) {
+        this.error('Failed to persist auto-away state:', err.message);
+      }
+    }
+  }
+
+  async _executeAutoAwayAction(action, stateAfterEval, nowMs) {
+    if (!action || this._destroyed) return;
+    const { url, api_key: apiKey } = this.getSettings();
+    if (action.type === 'post_home') {
+      await postHomeState(url, apiKey, 'home', undefined, DEFAULT_TIMEOUT_MS);
+      await this.poll({ forceFull: true }).catch((err) => this.error('Post-home poll failed:', err.message));
+      return;
+    }
+    if (action.type === 'post_away') {
+      await postHomeState(url, apiKey, 'away', action.ttlHours, DEFAULT_TIMEOUT_MS);
+      const sentState = markAutoAwaySent(stateAfterEval, nowMs);
+      await this._persistAutoAwayState(sentState);
+      this.log(`Auto-away triggered (${action.reason}), sent away with TTL ${action.ttlHours}h`);
+      await this.poll({ forceFull: true }).catch((err) => this.error('Post-away poll failed:', err.message));
+    }
+  }
+
+  async reportHousePresence(presence, nowMs = Date.now()) {
+    const settings = this.getSettings();
+    const config = resolveAutoAwayConfig(settings);
+    const { state: nextState, action } = handleHousePresenceEvent(
+      this._autoAwayState,
+      presence,
+      nowMs,
+      { timezone: this._getEffectiveTimezone(), config },
+    );
+    await this._persistAutoAwayState(nextState);
+    if (action) {
+      await this._executeAutoAwayAction(action, nextState, nowMs);
+    }
+  }
+
+  async evaluateAutoAwayState(nowMs = Date.now(), settingsOverride = null) {
+    if (this._destroyed || this._isEvaluatingAutoAway) return;
+    this._isEvaluatingAutoAway = true;
+    try {
+      const settings = settingsOverride || this.getSettings();
+      const config = resolveAutoAwayConfig(settings);
+      const prev = this._autoAwayState;
+      const { state: nextState, action } = evaluateAutoAway(
+        prev,
+        nowMs,
+        { timezone: this._getEffectiveTimezone(), config },
+      );
+      if (
+        nextState.presence !== prev?.presence
+        || nextState.pendingLeaveAtMs !== prev?.pendingLeaveAtMs
+        || nextState.unoccupiedSinceMs !== prev?.unoccupiedSinceMs
+        || nextState.awayActive !== prev?.awayActive
+        || nextState.lastHeartbeatAtMs !== prev?.lastHeartbeatAtMs
+      ) {
+        await this._persistAutoAwayState(nextState);
+      }
+      if (action) {
+        await this._executeAutoAwayAction(action, nextState, nowMs);
+      }
+    } finally {
+      this._isEvaluatingAutoAway = false;
+    }
+  }
+
   applyUpdatedSettings(newSettings) {
     if (this._destroyed) return;
     this._liveEndpointAvailable = true;
@@ -631,6 +732,15 @@ class BatteryDevice extends Homey.Device {
       || changedKeys.includes('max_soc_pct')
     ) {
       this.applyUpdatedSettings(newSettings);
+    }
+
+    if (
+      changedKeys.includes('auto_away_enabled')
+      || changedKeys.includes('auto_away_min_hours')
+      || changedKeys.includes('auto_away_ttl_hours')
+      || changedKeys.includes('auto_away_debounce_minutes')
+    ) {
+      this.evaluateAutoAwayState(Date.now(), newSettings).catch((err) => this.error('Post-settings auto-away check failed:', err.message));
     }
   }
 
