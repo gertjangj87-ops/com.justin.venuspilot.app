@@ -138,5 +138,87 @@
         }
       }
     ]
+  },
+  {
+    "type": "group",
+    "label": {
+      "en": "Auto-Away (Presence)",
+      "nl": "Auto-Away (Aanwezigheid)"
+    },
+    "children": [
+      {
+        "id": "auto_away_enabled",
+        "type": "checkbox",
+        "label": {
+          "en": "Enable smart Auto-Away",
+          "nl": "Slimme Auto-Away inschakelen"
+        },
+        "value": true,
+        "hint": {
+          "en": "Used by the 'Report house presence (Auto-Away)' Flow card. Switches VenusPilot to Away only after an unoccupied night (01:00–06:00) or long absence, sends a 24h heartbeat, and resets to Home immediately on arrival.",
+          "nl": "Gebruikt door de Flow-kaart 'Meld aanwezigheid in huis (Auto-Away)'. Zet VenusPilot pas op Afwezig na een lege nacht (01:00–06:00) of langdurige afwezigheid, stuurt elke 24u een heartbeat en gaat direct terug naar Thuis bij thuiskomst."
+        }
+      },
+      {
+        "id": "auto_away_min_hours",
+        "type": "number",
+        "label": {
+          "en": "Minimum continuous absence",
+          "nl": "Minimale onafgebroken afwezigheid"
+        },
+        "value": 18,
+        "min": 6,
+        "max": 72,
+        "step": 1,
+        "units": {
+          "en": "hours",
+          "nl": "uur"
+        },
+        "hint": {
+          "en": "Switches to Away after this many hours continuously unoccupied (in addition to the 01:00–06:00 overnight check). Keeps workdays and errands in Home mode.",
+          "nl": "Schakelt over naar Afwezig na dit aantal uren onafgebroken leegstand (naast de nachtcheck 01:00–06:00). Houdt werkdagen en boodschappen in Thuis-modus."
+        }
+      },
+      {
+        "id": "auto_away_ttl_hours",
+        "type": "number",
+        "label": {
+          "en": "Away heartbeat TTL",
+          "nl": "Afwezig heartbeat-TTL"
+        },
+        "value": 36,
+        "min": 28,
+        "max": 72,
+        "step": 1,
+        "units": {
+          "en": "hours",
+          "nl": "uur"
+        },
+        "hint": {
+          "en": "TTL sent with every 24h Away heartbeat (36 or 48h recommended) so VenusPilot automatically reverts to Home if a homecoming webhook is missed.",
+          "nl": "TTL die bij elke 24u-heartbeat wordt meegestuurd (36 of 48 uur aanbevolen), zodat VenusPilot vanzelf terugvalt op Thuis bij een gemiste thuiskomst-webhook."
+        }
+      },
+      {
+        "id": "auto_away_debounce_minutes",
+        "type": "number",
+        "label": {
+          "en": "Departure geofence debounce",
+          "nl": "Geofence-debounce bij vertrek"
+        },
+        "value": 5,
+        "min": 0,
+        "max": 30,
+        "step": 1,
+        "units": {
+          "en": "min",
+          "nl": "min"
+        },
+        "hint": {
+          "en": "Wait this many minutes after 'Everyone left' before starting the absence timer (homecoming always triggers immediately).",
+          "nl": "Wacht dit aantal minuten na 'Iedereen weg' voordat de afwezigheidstimer start (thuiskomst triggert altijd direct)."
+        }
+      }
+    ]
   }
 ]
