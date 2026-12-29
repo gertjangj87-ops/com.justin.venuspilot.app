@@ -323,6 +323,7 @@
             <button class="vp-zoom-btn" type="button" data-hours="12" id="zoom-12">12h</button>
             <button class="vp-zoom-btn" type="button" data-hours="24" id="zoom-24">24h</button>
             <button class="vp-zoom-btn" type="button" data-hours="36" id="zoom-36">36h</button>
+            <button class="vp-zoom-btn" type="button" data-hours="48" id="zoom-48">48h</button>
           </div>
           <button class="vp-price-btn" type="button" id="vp-price-toggle">Buy</button>
         </div>
@@ -536,6 +537,8 @@
           waiting: tr(Homey, 'widget.waiting', 'Waiting for VenusPilot schedule...'),
           chgShort: tr(Homey, 'widget.chg_short', 'Chg'),
           disShort: tr(Homey, 'widget.dis_short', 'Dis'),
+          predicted: tr(Homey, 'widget.predicted', 'Predicted'),
+          predictedArrow: tr(Homey, 'widget.predicted_arrow', 'Pred →'),
         };
 
         function formatDirectionLimit(maxW, lowTierW, penalty) {
@@ -572,6 +575,7 @@
         document.getElementById('zoom-12').textContent = '12' + HOUR_UNIT;
         document.getElementById('zoom-24').textContent = '24' + HOUR_UNIT;
         document.getElementById('zoom-36').textContent = '36' + HOUR_UNIT;
+        document.getElementById('zoom-48').textContent = '48' + HOUR_UNIT;
         document.getElementById('vp-headline-main').textContent = tr(Homey, 'widget.loading', 'Loading VenusPilot...');
         document.getElementById('vp-reason').textContent = labels.tapInspect;
         document.getElementById('leg-charge').textContent = tr(Homey, 'widget.legend_charge', 'Charge');
@@ -619,7 +623,8 @@
             }
             var pvTxt = typeof s.pv_pred_w === 'number' && s.pv_pred_w >= 25 ? ' · ☀ ' + fmtWattsShort(s.pv_pred_w) : '';
             var socTxt = typeof s.expected_soc_pct === 'number' ? ' · ' + Math.round(s.expected_soc_pct) + '%' : '';
-            document.getElementById('vp-headline-main').textContent = timeRange + ' · ' + modeLabel(s.mode) + powerTxt + socTxt + pvTxt;
+            var predTxt = s.is_predicted ? ' · ' + labels.predicted : '';
+            document.getElementById('vp-headline-main').textContent = timeRange + ' · ' + modeLabel(s.mode) + powerTxt + socTxt + pvTxt + predTxt;
             priceEl.textContent = fmtEur(getSlotPrice(s), 3) + '/kWh';
             clearBtn.classList.add('is-visible');
             document.getElementById('vp-reason').textContent = s.reason || labels.waiting;
@@ -724,10 +729,12 @@
 
           // Midnight ("Tomorrow") divider
           var firstDay = getLocalDayKey(slots[0].start_utc, tz);
+          var midnightX = null;
           for (var dIdx = 1; dIdx < slots.length; dIdx += 1) {
             var dayKey = getLocalDayKey(slots[dIdx].start_utc, tz);
             if (dayKey && firstDay && dayKey !== firstDay) {
               var mx = padL + dIdx * barW;
+              midnightX = mx;
               svg.appendChild(svgEl('line', {
                 x1: mx.toFixed(1),
                 y1: padT,
@@ -746,6 +753,37 @@
               }, labels.tomorrow));
               break;
             }
+          }
+
+          // Official -> ML-predicted price transition divider (rc.24+)
+          var firstPredIdx = -1;
+          for (var pIdx = 0; pIdx < slots.length; pIdx += 1) {
+            if (Boolean(slots[pIdx].is_predicted)) {
+              firstPredIdx = pIdx;
+              break;
+            }
+          }
+          if (firstPredIdx > 0) {
+            var predX = padL + firstPredIdx * barW;
+            var nearMidnight = midnightX !== null && Math.abs(predX - midnightX) < 48;
+            var nearRightEdge = predX > W - padR - 48;
+            svg.appendChild(svgEl('line', {
+              x1: predX.toFixed(1),
+              y1: padT,
+              x2: predX.toFixed(1),
+              y2: padT + plotH,
+              stroke: 'rgba(245, 158, 11, 0.72)',
+              'stroke-width': 1.1,
+              'stroke-dasharray': '3,3',
+            }));
+            svg.appendChild(svgEl('text', {
+              x: (nearRightEdge ? predX - 3 : predX + 3).toFixed(1),
+              y: (nearMidnight ? padT + 20 : padT + 9).toFixed(1),
+              'text-anchor': nearRightEdge ? 'end' : 'start',
+              fill: '#d97706',
+              'font-size': 8.5,
+              'font-weight': 700,
+            }, labels.predictedArrow));
           }
 
           // Orange Solar PV forecast curve with explicit peak scale in legend
@@ -771,7 +809,7 @@
             }
           }
 
-          // EPEX price bars colored by mode
+          // EPEX price bars colored by mode (softer opacity for ML-predicted tail)
           var zeroY = yPrice(0);
           slots.forEach(function (slot, idx) {
             var p = getSlotPrice(slot);
@@ -780,21 +818,29 @@
             var barH = Math.max(2, Math.abs(zeroY - y));
             var color = MODE_COLORS[slot.mode] || MODE_COLORS.HOLD;
             var isSel = idx === state.selectedIdx;
+            var isPred = Boolean(slot.is_predicted);
+            var barOpacity = isSel
+              ? (isPred ? '0.90' : '1.0')
+              : (isPred ? '0.38' : (idx === 0 ? '0.92' : '0.78'));
             svg.appendChild(svgEl('rect', {
               x: (padL + idx * barW).toFixed(2),
               y: barTop.toFixed(2),
               width: Math.max(1.2, barW - 0.7).toFixed(2),
               height: barH.toFixed(2),
               fill: color,
-              opacity: isSel ? '0.95' : '0.52',
+              opacity: barOpacity,
               rx: 1.5,
             }));
           });
 
-          // Monotone SoC curve (never overshoots 100% or 0%)
+          // Monotone SoC curve (never overshoots 100% or 0%; dashed on ML-predicted tail)
           var socPts = [];
+          var socPredSplit = -1;
           slots.forEach(function (slot, idx) {
             if (typeof slot.expected_soc_pct === 'number' && isFinite(slot.expected_soc_pct)) {
+              if (socPredSplit === -1 && Boolean(slot.is_predicted)) {
+                socPredSplit = socPts.length;
+              }
               socPts.push([padL + (idx + 0.5) * barW, ySoc(slot.expected_soc_pct)]);
             }
           });
@@ -804,7 +850,27 @@
               + ' L ' + socPts[socPts.length - 1][0].toFixed(1) + ' ' + (padT + plotH).toFixed(1)
               + ' L ' + socPts[0][0].toFixed(1) + ' ' + (padT + plotH).toFixed(1) + ' Z';
             svg.appendChild(svgEl('path', { d: socArea, fill: 'url(#vpSocGrad)' }));
-            svg.appendChild(svgEl('path', { d: socPath, class: 'vp-svg-soc' }));
+            if (socPredSplit > 0 && socPredSplit < socPts.length) {
+              var officialPts = socPts.slice(0, socPredSplit + 1);
+              var predictedPts = socPts.slice(socPredSplit);
+              if (officialPts.length >= 2) {
+                svg.appendChild(svgEl('path', { d: buildMonotonePath(officialPts, padT, padT + plotH), class: 'vp-svg-soc' }));
+              }
+              if (predictedPts.length >= 2) {
+                svg.appendChild(svgEl('path', {
+                  d: buildMonotonePath(predictedPts, padT, padT + plotH),
+                  class: 'vp-svg-soc',
+                  'stroke-dasharray': '4,2',
+                  opacity: '0.82',
+                }));
+              }
+            } else {
+              svg.appendChild(svgEl('path', {
+                d: socPath,
+                class: 'vp-svg-soc',
+                'stroke-dasharray': socPredSplit === 0 ? '4,2' : '',
+              }));
+            }
             svg.appendChild(svgEl('circle', { cx: socPts[0][0].toFixed(1), cy: socPts[0][1].toFixed(1), r: 3.5, fill: '#7e22ce' }));
           }
 
