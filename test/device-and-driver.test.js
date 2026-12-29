@@ -9,6 +9,7 @@ const Module = require('node:module');
 class FakeHomeyBase {
   constructor() {
     this._settings = {};
+    this._store = new Map();
     this._capabilities = new Map();
     this._available = true;
     this._unavailableReason = null;
@@ -42,6 +43,8 @@ class FakeHomeyBase {
   error() {}
   getName() { return 'Marstek Venus E 3.0'; }
   getSettings() { return this._settings; }
+  getStoreValue(key) { return this._store.get(key) ?? null; }
+  async setStoreValue(key, val) { this._store.set(key, val); }
   hasCapability(id) { return this._capabilities.has(id); }
   async addCapability(id) { if (!this._capabilities.has(id)) this._capabilities.set(id, null); }
   getCapabilityValue(id) { return this._capabilities.get(id) ?? null; }
@@ -687,4 +690,93 @@ test('BatteryDevice.getDashboardSnapshot slices 72h schedules cleanly and maps r
   // 48h slices to 192 quarters; >48h clamps to 48h (192)
   const snap48 = await device.getDashboardSnapshot({ maxHours: 72 });
   assert.equal(snap48.slots.length, 192);
+});
+
+test('BatteryDevice Auto-Away handles overnight absence, persists across restart, sends 24h heartbeat, and returns home immediately', async (t) => {
+  const postedStates = [];
+  let homeState = 'home';
+
+  const { server, baseUrl } = await createMockServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      if (req.url === '/api/state' && req.method === 'POST') {
+        const parsed = JSON.parse(body);
+        postedStates.push(parsed);
+        homeState = parsed.state;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, home_state: homeState }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      if (req.url === '/api/schedule') {
+        res.end(JSON.stringify({ slots: [] }));
+        return;
+      }
+      res.end(JSON.stringify({
+        timezone: 'Europe/Amsterdam',
+        dry_run: true,
+        active_mode: 'HOLD',
+        home_state: homeState,
+        alarms: { any_active: false },
+        battery: { soc_pct: 55, ac_power_w: 0 },
+      }));
+    });
+  });
+  t.after(() => server.close());
+
+  const device = new BatteryDevice();
+  device._settings = {
+    url: baseUrl,
+    api_key: 'secret',
+    poll_interval: 300,
+    auto_away_enabled: true,
+    auto_away_min_hours: 18,
+    auto_away_ttl_hours: 36,
+    auto_away_debounce_minutes: 5,
+  };
+  device.driver = { async triggerOperatingModeChanged() {}, async triggerAlarmChanged() {}, async triggerCurtailPvChanged() {} };
+
+  await device.onInit();
+  await device._activePollPromise;
+  t.after(() => device.onUninit());
+
+  // Everyone leaves at 22:00 CET (21:00Z)
+  const leaveAt = Date.parse('2026-12-29T21:00:00Z');
+  await device.reportHousePresence('everyone_away', leaveAt);
+  assert.equal(postedStates.length, 0);
+
+  // Debounce clears at 22:05 CET -> persisted in store, still no POST
+  await device.evaluateAutoAwayState(leaveAt + 5 * 60 * 1000);
+  assert.equal(postedStates.length, 0);
+  const persisted = device.getStoreValue('auto_away_state');
+  assert.equal(persisted.presence, 'away');
+  assert.equal(persisted.unoccupiedSinceMs, leaveAt);
+
+  // Simulate Homey restart: new BatteryDevice instance seeded with the persisted store
+  await device.onUninit();
+  const restarted = new BatteryDevice();
+  restarted._settings = { ...device._settings };
+  restarted._store.set('auto_away_state', persisted);
+  restarted.driver = device.driver;
+  await restarted.onInit();
+  await restarted._activePollPromise;
+  t.after(() => restarted.onUninit());
+
+  // At 06:00 CET next morning (05:00Z) -> triggers away with ttl_hours: 36
+  const atSix = Date.parse('2026-12-30T05:00:00Z');
+  await restarted.evaluateAutoAwayState(atSix);
+  assert.deepEqual(postedStates, [{ state: 'away', ttl_hours: 36 }]);
+  assert.equal(restarted.getCapabilityValue('venuspilot_home_state'), 'away');
+
+  // 24h later -> repeats heartbeat with ttl_hours: 36
+  await restarted.evaluateAutoAwayState(atSix + 24 * 60 * 60 * 1000);
+  assert.equal(postedStates.length, 2);
+  assert.deepEqual(postedStates[1], { state: 'away', ttl_hours: 36 });
+
+  // First person comes home -> immediately sends home
+  await restarted.reportHousePresence('someone_home', atSix + 25 * 60 * 60 * 1000);
+  assert.equal(postedStates.length, 3);
+  assert.deepEqual(postedStates[2], { state: 'home' });
+  assert.equal(restarted.getCapabilityValue('venuspilot_home_state'), 'home');
 });

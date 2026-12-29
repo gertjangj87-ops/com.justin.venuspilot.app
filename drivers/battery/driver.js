@@ -90,6 +90,11 @@ class BatteryDriver extends Homey.Driver {
       return true;
     });
 
+    this.homey.flow.getActionCard('report_house_presence').registerRunListener(async (args) => {
+      await args.device.reportHousePresence(args.presence);
+      return true;
+    });
+
     this.log('VenusPilot BatteryDriver initialized');
   }
 
