@@ -346,6 +346,7 @@ test('repo hygiene, pair HTML safety, and Flow trigger non-collision', () => {
   assert.equal(widgetHtml.includes('touch-action: pan-y'), true);
   assert.equal(widgetHtml.includes('pointercancel'), true);
   assert.equal(widgetHtml.includes('visibilitychange'), true);
+  assert.equal(widgetHtml.includes('is_predicted'), true);
 
   const liveWidgetHtml = fs.readFileSync(
     path.join(__dirname, '..', 'widgets', 'live', 'public', 'index.html'),

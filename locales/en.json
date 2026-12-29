@@ -78,7 +78,9 @@
     "dry_run": "DRY RUN",
     "ev_active": "EV",
     "chg_short": "Chg",
-    "dis_short": "Dis"
+    "dis_short": "Dis",
+    "predicted": "Predicted",
+    "predicted_arrow": "Pred →"
   },
   "errors": {
     "ev_override_blocked": "Cannot change battery mode while EV charging is active (use the Flow card with Force enabled to bypass).",

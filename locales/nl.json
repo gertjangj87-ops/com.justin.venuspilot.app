@@ -78,7 +78,9 @@
     "dry_run": "PROEF",
     "ev_active": "EV",
     "chg_short": "Laad",
-    "dis_short": "Ontl"
+    "dis_short": "Ontl",
+    "predicted": "Voorspeld",
+    "predicted_arrow": "Voorspeld →"
   },
   "errors": {
     "ev_override_blocked": "Batterijmodus kan niet worden gewijzigd tijdens EV-laden (gebruik de Flow-kaart met 'Forceer' om dit te omzeilen).",
